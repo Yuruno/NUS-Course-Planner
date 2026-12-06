@@ -11,6 +11,7 @@ import {
   type DropTargetState,
 } from './dragDropUtils';
 import { SemesterCard } from './SemesterCard';
+import { TrashIcon } from './TrashIcon';
 
 interface TouchDragState {
   fromSemesterId: string;
@@ -45,6 +46,8 @@ interface PlanGridProps {
   onToggleYear: (year: number) => void;
   onToggleSemester: (semId: string) => void;
   onToggleCompleted: (semId: string) => void;
+  onRemoveSemester: (semId: string) => void;
+  onRemoveYear: (year: number) => void;
   onToggleModule: (key: string) => void;
   onMoveModule: (fromSemId: string, toSemId: string, code: string, targetIndex?: number) => void;
   onRemoveModule: (semId: string, code: string) => void;
@@ -72,6 +75,8 @@ export function PlanGrid({
   onToggleYear,
   onToggleSemester,
   onToggleCompleted,
+  onRemoveSemester,
+  onRemoveYear,
   onToggleModule,
   onMoveModule,
   onRemoveModule,
@@ -388,6 +393,20 @@ export function PlanGrid({
                   </button>
                 )}
                 <span className="year-mcs">{yearMcs} MCs</span>
+                {!isYearHidden && (
+                  <button
+                    type="button"
+                    className="icon-danger-btn"
+                    aria-label={`Remove Year ${year}`}
+                    title={`Remove Year ${year}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRemoveYear(year);
+                    }}
+                  >
+                    <TrashIcon />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="collapse-arrow-btn"
@@ -437,6 +456,7 @@ export function PlanGrid({
                     dropTarget={dropTarget}
                     onToggleSemester={onToggleSemester}
                     onToggleCompleted={onToggleCompleted}
+                    onRemoveSemester={onRemoveSemester}
                     onToggleModule={(key) => {
                       if (Date.now() < suppressClickUntilRef.current) return;
                       onToggleModule(key);

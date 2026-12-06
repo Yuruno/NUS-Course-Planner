@@ -3,6 +3,7 @@ import { getCatalogKey } from '../domain/acadYear';
 import type { ModuleInfo, ModuleListItem, PlanValidationResult, SemesterSlot } from '../domain/types';
 import type { DraggedModuleState, DropTargetState } from './dragDropUtils';
 import { ModuleCard } from './ModuleCard';
+import { TrashIcon } from './TrashIcon';
 
 export type { DraggedModuleState, DropTargetState };
 
@@ -21,6 +22,7 @@ interface SemesterCardProps {
   dropTarget: DropTargetState | null;
   onToggleSemester: (semId: string) => void;
   onToggleCompleted: (semId: string) => void;
+  onRemoveSemester: (semId: string) => void;
   onToggleModule: (key: string) => void;
   onRemoveModule: (semId: string, code: string) => void;
   onAddModule: (semId: string, code: string) => void;
@@ -55,6 +57,7 @@ export function SemesterCard({
   dropTarget,
   onToggleSemester,
   onToggleCompleted,
+  onRemoveSemester,
   onToggleModule,
   onRemoveModule,
   onAddModule,
@@ -139,6 +142,20 @@ export function SemesterCard({
           >
             {semRes?.totalMcs ?? 0} MCs
           </span>
+          {!isHidden && (
+            <button
+              type="button"
+              className="icon-danger-btn"
+              aria-label={`Remove ${sem.label}`}
+              title={`Remove ${sem.label}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemoveSemester(sem.id);
+              }}
+            >
+              <TrashIcon />
+            </button>
+          )}
           <button
             type="button"
             className="collapse-arrow-btn"

@@ -9,6 +9,8 @@ import {
   moveModuleBetweenSemesters,
   parseStudyPlanJson,
   removeModuleFromSemester,
+  removeSemester,
+  removeYear,
   savePlanToStorage,
   toggleSemesterCompleted,
 } from './planStorage';
@@ -55,6 +57,12 @@ describe('plan mutations', () => {
     plan = addNextYear(plan);
     expect(plan.semesters.some((s) => s.id === 'Y5S1')).toBe(true);
     expect(plan.semesters.some((s) => s.id === 'Y5S2')).toBe(true);
+
+    plan = removeSemester(plan, 'Y1ST1');
+    expect(plan.semesters.some((s) => s.id === 'Y1ST1')).toBe(false);
+
+    plan = removeYear(plan, 5);
+    expect(plan.semesters.some((s) => s.year === 5)).toBe(false);
   });
 });
 
