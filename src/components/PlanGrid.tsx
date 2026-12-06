@@ -35,7 +35,8 @@ interface PlanGridProps {
   acadYear: string;
   catalog: Record<string, ModuleInfo>;
   customModules: Record<string, ModuleInfo>;
-  moduleList: ModuleListItem[];
+  moduleListsByYear: Record<string, ModuleListItem[]>;
+  fallbackModuleList: ModuleListItem[];
   validation: PlanValidationResult;
   issuesOnly: boolean;
   selectedKey: string | null;
@@ -61,7 +62,8 @@ export function PlanGrid({
   acadYear,
   catalog,
   customModules,
-  moduleList,
+  moduleListsByYear,
+  fallbackModuleList,
   validation,
   issuesOnly,
   selectedKey,
@@ -413,7 +415,7 @@ export function PlanGrid({
                     semAcadYear={yearAcadYear}
                     catalog={catalog}
                     customModules={customModules}
-                    moduleList={moduleList}
+                    moduleList={moduleListsByYear[yearAcadYear] ?? fallbackModuleList}
                     validation={validation}
                     issuesOnly={issuesOnly}
                     selectedKey={selectedKey}

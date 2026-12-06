@@ -6,14 +6,12 @@ import type { Theme } from '../theme';
 interface PlannerHeaderProps {
   programmeId: string;
   cohortYear: string;
-  acadYear: string;
   cacheLabel: string;
   totalMcs: number;
   targetMcs: number;
   theme: Theme;
   onChangeProgramme: (id: string) => void;
   onChangeCohortYear: (ay: string) => void;
-  onChangeAcadYear: (ay: string) => void;
   onToggleTheme: () => void;
   onImportFile: (file: File) => void;
   onExportJson: () => void;
@@ -22,26 +20,23 @@ interface PlannerHeaderProps {
 export function PlannerHeader({
   programmeId,
   cohortYear,
-  acadYear,
   cacheLabel,
   totalMcs,
   targetMcs,
   theme,
   onChangeProgramme,
   onChangeCohortYear,
-  onChangeAcadYear,
   onToggleTheme,
   onImportFile,
   onExportJson,
 }: PlannerHeaderProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const acadYearOptions = useMemo(() => {
+  const cohortYearOptions = useMemo(() => {
     const set = new Set(getAvailableAcadYears());
-    if (acadYear) set.add(acadYear);
     if (cohortYear) set.add(cohortYear);
     return Array.from(set).sort((a, b) => compareAcadYears(b, a));
-  }, [acadYear, cohortYear]);
+  }, [cohortYear]);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -74,25 +69,11 @@ export function PlannerHeader({
             className="select-input"
             value={cohortYear}
             onChange={(e) => onChangeCohortYear(e.target.value)}
-            title="Matriculation cohort (sets degree requirement revision & maps Year 1..4 to Academic Years)"
+            title="Matriculation cohort (sets degree requirement revision & maps each Year to its Academic Year catalog)"
           >
-            {acadYearOptions.map((ay) => (
+            {cohortYearOptions.map((ay) => (
               <option key={ay} value={ay}>
                 Cohort {ay}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Latest Catalog Academic Year"
-            className="select-input"
-            value={acadYear}
-            onChange={(e) => onChangeAcadYear(e.target.value)}
-            title="Latest NUSMods catalog AY used for search and future semesters"
-          >
-            {acadYearOptions.map((ay) => (
-              <option key={ay} value={ay}>
-                Catalog {ay}
               </option>
             ))}
           </select>

@@ -229,8 +229,8 @@ export function SemesterCard({
                   ref={inputRef}
                   type="text"
                   className="text-input sem-inline-input"
-                  aria-label={`Search module to add to ${sem.id}`}
-                  placeholder={`Search module for ${sem.id}...`}
+                  aria-label={`Search ${semAcadYear} module to add to ${sem.id}`}
+                  placeholder={`Search AY ${semAcadYear} modules for ${sem.id}...`}
                   value={addQuery}
                   onChange={(e) => setAddQuery(e.target.value)}
                   onKeyDown={(e) => {

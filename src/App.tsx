@@ -6,7 +6,12 @@ import { PlannerHeader } from './components/PlannerHeader';
 import { PlannerSidebar } from './components/PlannerSidebar';
 import { PlannerToolbar } from './components/PlannerToolbar';
 import { RequirementsModal } from './components/RequirementsModal';
-import { getCatalogKey, resolveSemesterAcadYear, toApiAcadYear } from './domain/acadYear';
+import {
+  getCatalogKey,
+  getCurrentAcadYear,
+  resolveSemesterAcadYear,
+  toApiAcadYear,
+} from './domain/acadYear';
 import { FALLBACK_MODULES } from './domain/fallbackModules';
 import { createStarterPlan, getProgrammeForCohort } from './domain/templates';
 import type { ModuleInfo, ModuleListItem, StudyPlan } from './domain/types';
@@ -41,17 +46,18 @@ export default function App() {
     }
   });
   const [plan, setPlan] = useState<StudyPlan>(() => {
+    const currentAy = getCurrentAcadYear();
     try {
-      return loadPlanFromStorage(window.localStorage);
+      const loaded = loadPlanFromStorage(window.localStorage);
+      return { ...loaded, acadYear: currentAy };
     } catch {
-      return createStarterPlan();
+      return createStarterPlan(currentAy);
     }
   });
-  const [moduleList, setModuleList] = useState<ModuleListItem[]>(FALLBACK_LIST);
+  const [moduleListsByYear, setModuleListsByYear] = useState<Record<string, ModuleListItem[]>>({});
   const [catalog, setCatalog] = useState<Record<string, ModuleInfo>>(FALLBACK_MODULES);
   const [cacheLabel, setCacheLabel] = useState<string>(`${getSingaporeDateKey()} (daily)`);
   const [notice, setNotice] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
   const [targetSemesterId, setTargetSemesterId] = useState('Y1S1');
   const [issuesOnly, setIssuesOnly] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -74,23 +80,33 @@ export default function App() {
     savePlanToStorage(plan, typeof window !== 'undefined' ? window.localStorage : undefined);
   }, [plan]);
 
+  const resolvedYearAys = useMemo(() => {
+    const years = new Set<string>();
+    for (const sem of plan.semesters) {
+      years.add(resolveSemesterAcadYear(plan.cohortYear, sem.year, plan.acadYear));
+    }
+    return Array.from(years);
+  }, [plan.cohortYear, plan.semesters, plan.acadYear]);
+
   useEffect(() => {
     let active = true;
-    fetchModuleList(toApiAcadYear(plan.acadYear), { staticBaseUrl: import.meta.env.BASE_URL })
-      .then((res) => {
-        if (!active) return;
-        setModuleList(res.data);
-        setCacheLabel(
-          res.source === 'stale-cache' ? `${res.date} (offline cache)` : `${res.date} (daily)`,
-        );
-      })
-      .catch(() => {
-        if (active) setCacheLabel('offline fallback');
-      });
+    for (const ay of resolvedYearAys) {
+      fetchModuleList(toApiAcadYear(ay), { staticBaseUrl: import.meta.env.BASE_URL })
+        .then((res) => {
+          if (!active) return;
+          setModuleListsByYear((prev) => ({ ...prev, [ay]: res.data }));
+          setCacheLabel(
+            res.source === 'stale-cache' ? `${res.date} (offline cache)` : `${res.date} (daily)`,
+          );
+        })
+        .catch(() => {
+          if (active) setCacheLabel('offline fallback');
+        });
+    }
     return () => {
       active = false;
     };
-  }, [plan.acadYear]);
+  }, [resolvedYearAys]);
 
   useEffect(() => {
     let active = true;
@@ -139,14 +155,6 @@ export default function App() {
   );
   const activeBuckets = plan.customBuckets ?? programme.buckets;
 
-  const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return moduleList
-      .filter((m) => m.moduleCode.toLowerCase().includes(q) || m.title.toLowerCase().includes(q))
-      .slice(0, 12);
-  }, [searchQuery, moduleList]);
-
   const handleExport = () => {
     const blob = new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -159,7 +167,8 @@ export default function App() {
 
   const handleImportFile = async (file: File) => {
     try {
-      setPlan(parseStudyPlanJson(await file.text()));
+      const imported = parseStudyPlanJson(await file.text());
+      setPlan({ ...imported, acadYear: getCurrentAcadYear() });
       setNotice(null);
     } catch {
       setNotice('Could not import JSON: invalid study plan format.');
@@ -171,7 +180,6 @@ export default function App() {
       <PlannerHeader
         programmeId={plan.programmeId}
         cohortYear={plan.cohortYear}
-        acadYear={plan.acadYear}
         cacheLabel={cacheLabel}
         totalMcs={validation.totalMcs}
         targetMcs={programme.totalTargetMcs}
@@ -180,27 +188,14 @@ export default function App() {
           setPlan((p) => ({ ...p, programmeId: id, customBuckets: undefined }))
         }
         onChangeCohortYear={(cy) => setPlan((p) => ({ ...p, cohortYear: cy }))}
-        onChangeAcadYear={(ay) => setPlan((p) => ({ ...p, acadYear: ay }))}
         onToggleTheme={() => setTheme((t) => toggleTheme(t))}
         onImportFile={handleImportFile}
         onExportJson={handleExport}
       />
 
       <PlannerToolbar
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchResults={searchResults}
-        targetSemesterId={targetSemesterId}
-        onTargetSemesterChange={setTargetSemesterId}
-        semesters={plan.semesters}
-        onAddModule={(code) => {
-          setPlan((p) => addModuleToSemester(p, targetSemesterId, code));
-          setSearchQuery('');
-          setSelectedKey(`${targetSemesterId}-${code}`);
-        }}
         exemptions={plan.exemptions}
         onOpenExemptions={() => setShowExemptions(true)}
-        onOpenCustomModule={() => setShowCustomModal(true)}
         issuesOnly={issuesOnly}
         issueCount={validation.issues.length}
         onToggleIssuesOnly={setIssuesOnly}
@@ -223,7 +218,8 @@ export default function App() {
           acadYear={plan.acadYear}
           catalog={catalog}
           customModules={plan.customModules}
-          moduleList={moduleList}
+          moduleListsByYear={moduleListsByYear}
+          fallbackModuleList={FALLBACK_LIST}
           validation={validation}
           issuesOnly={issuesOnly}
           selectedKey={selectedKey}
