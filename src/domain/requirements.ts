@@ -59,10 +59,16 @@ export function evaluateRequirements(
 
     // Spill over into wildcard (e.g. Unrestricted Electives) if available
     if (!assigned && wildcardStates.length > 0) {
-      const ue = wildcardStates[0];
-      ue.completedMcs += entry.mcs;
-      ue.matchedModules.push(entry.moduleCode);
-      assigned = true;
+      const targetWildcard =
+        wildcardStates.find(
+          (w) => w.completedMcs < w.bucket.targetMcs && matchesBucket(entry, w.bucket),
+        ) ??
+        wildcardStates.find((w) => matchesBucket(entry, w.bucket));
+      if (targetWildcard) {
+        targetWildcard.completedMcs += entry.mcs;
+        targetWildcard.matchedModules.push(entry.moduleCode);
+        assigned = true;
+      }
     }
 
     // If there is no wildcard bucket, still credit the first matching specific bucket

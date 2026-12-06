@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CustomModuleModal } from './components/CustomModuleModal';
 import { ExemptionsModal } from './components/ExemptionsModal';
 import { PlanGrid } from './components/PlanGrid';
@@ -59,6 +59,8 @@ export default function App() {
   });
   const [moduleListsByYear, setModuleListsByYear] = useState<Record<string, ModuleListItem[]>>({});
   const [catalog, setCatalog] = useState<Record<string, ModuleInfo>>(FALLBACK_MODULES);
+  const [failedCatalogKeys, setFailedCatalogKeys] = useState<Record<string, boolean>>({});
+  const fetchedCatalogKeysRef = useRef<Set<string>>(new Set());
   const [cacheLabel, setCacheLabel] = useState<string>(`${getSingaporeDateKey()} (daily)`);
   const [notice, setNotice] = useState<string | null>(null);
   const [targetSemesterId, setTargetSemesterId] = useState('Y1S1');
@@ -93,19 +95,35 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    for (const ay of resolvedYearAys) {
-      fetchModuleList(toApiAcadYear(ay), { staticBaseUrl: import.meta.env.BASE_URL })
-        .then((res) => {
-          if (!active) return;
-          setModuleListsByYear((prev) => ({ ...prev, [ay]: res.data }));
-          setCacheLabel(
-            res.source === 'stale-cache' ? `${res.date} (offline cache)` : `${res.date} (daily)`,
-          );
-        })
-        .catch(() => {
-          if (active) setCacheLabel('offline fallback');
-        });
-    }
+    const tasks = resolvedYearAys.map(async (ay) => {
+      const res = await fetchModuleList(toApiAcadYear(ay), {
+        staticBaseUrl: import.meta.env.BASE_URL,
+      });
+      if (active) {
+        setModuleListsByYear((prev) => ({ ...prev, [ay]: res.data }));
+      }
+      return res;
+    });
+
+    void Promise.allSettled(tasks).then((results) => {
+      if (!active) return;
+      const fulfilled = results
+        .filter((r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof fetchModuleList>>> =>
+          r.status === 'fulfilled',
+        )
+        .map((r) => r.value);
+      if (fulfilled.length === 0) {
+        setCacheLabel('offline fallback');
+        return;
+      }
+      const fresh = fulfilled.find((r) => r.source !== 'stale-cache');
+      if (fresh) {
+        setCacheLabel(`${fresh.date} (daily)`);
+      } else {
+        setCacheLabel(`${fulfilled[0].date} (offline cache)`);
+      }
+    });
+
     return () => {
       active = false;
     };
@@ -132,18 +150,37 @@ export default function App() {
     }
     const latestApiYear = toApiAcadYear(plan.acadYear);
     for (const { apiYear, code } of needed.values()) {
+      const key = getCatalogKey(apiYear, code);
+      if (fetchedCatalogKeysRef.current.has(key)) continue;
+      fetchedCatalogKeysRef.current.add(key);
+
       fetchModuleInfo(apiYear, code, { staticBaseUrl: import.meta.env.BASE_URL })
         .then((res) => {
           if (!active) return;
-          const key = getCatalogKey(apiYear, res.data.moduleCode);
-          setCatalog((prev) => ({
-            ...prev,
-            [key]: res.data,
-            ...(apiYear === latestApiYear ? { [res.data.moduleCode]: res.data } : {}),
-          }));
+          const resolvedKey = getCatalogKey(apiYear, res.data.moduleCode);
+          setFailedCatalogKeys((prev) => {
+            if (!prev[key]) return prev;
+            const next = { ...prev };
+            delete next[key];
+            return next;
+          });
+          setCatalog((prev) => {
+            const sameKey = prev[resolvedKey] === res.data;
+            const sameLatest =
+              apiYear !== latestApiYear || prev[res.data.moduleCode] === res.data;
+            if (sameKey && sameLatest) return prev;
+            return {
+              ...prev,
+              [resolvedKey]: res.data,
+              ...(apiYear === latestApiYear ? { [res.data.moduleCode]: res.data } : {}),
+            };
+          });
         })
         .catch(() => {
-          // keep fallback metadata if unavailable
+          fetchedCatalogKeysRef.current.delete(key);
+          if (active) {
+            setFailedCatalogKeys((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+          }
         });
     }
     return () => {
@@ -157,6 +194,9 @@ export default function App() {
     [plan.programmeId, plan.cohortYear],
   );
   const activeBuckets = plan.customBuckets ?? programme.buckets;
+  const totalTargetMcs = plan.customBuckets
+    ? plan.customBuckets.reduce((sum, b) => sum + b.targetMcs, 0)
+    : programme.totalTargetMcs;
 
   const handleExport = () => {
     const blob = new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' });
@@ -185,7 +225,7 @@ export default function App() {
         cohortYear={plan.cohortYear}
         cacheLabel={cacheLabel}
         totalMcs={validation.totalMcs}
-        targetMcs={programme.totalTargetMcs}
+        targetMcs={totalTargetMcs}
         theme={theme}
         onChangeProgramme={(id) =>
           setPlan((p) => ({ ...p, programmeId: id, customBuckets: undefined }))
@@ -219,6 +259,7 @@ export default function App() {
           cohortYear={plan.cohortYear}
           acadYear={plan.acadYear}
           catalog={catalog}
+          failedCatalogKeys={failedCatalogKeys}
           customModules={plan.customModules}
           moduleListsByYear={moduleListsByYear}
           fallbackModuleList={FALLBACK_LIST}
@@ -239,8 +280,16 @@ export default function App() {
             setSelectedKey((prev) => (prev?.startsWith(`${semId}-`) ? null : prev));
           }}
           onResetYear={(year) => {
+            const yearSemIds = new Set(
+              plan.semesters.filter((s) => s.year === year).map((s) => s.id),
+            );
             setPlan((p) => resetYear(p, year));
-            setSelectedKey((prev) => (prev?.startsWith(`Y${year}`) ? null : prev));
+            setSelectedKey((prev) => {
+              if (!prev) return prev;
+              const dashIdx = prev.indexOf('-');
+              const semId = dashIdx === -1 ? prev : prev.slice(0, dashIdx);
+              return yearSemIds.has(semId) ? null : prev;
+            });
           }}
           onToggleModule={(key) => setSelectedKey((p) => (p === key ? null : key))}
           onMoveModule={(fromId, toId, code, targetIndex) => {
@@ -263,13 +312,12 @@ export default function App() {
         />
         <PlannerSidebar
           validation={validation}
-          buckets={activeBuckets}
           hasCustomBuckets={Boolean(plan.customBuckets)}
           onFocusModule={(semId, code) => {
             const slot = plan.semesters.find((s) => s.id === semId);
             if (slot) setHiddenYears((p) => ({ ...p, [slot.year]: false }));
             setHiddenSemesters((p) => ({ ...p, [semId]: false }));
-            setSelectedKey(`${semId}-${code}`);
+            if (code) setSelectedKey(`${semId}-${code}`);
           }}
           onEditRequirements={() => setShowReqModal(true)}
         />
@@ -285,15 +333,16 @@ export default function App() {
       {showCustomModal && (
         <CustomModuleModal
           semesterId={targetSemesterId}
-          onAdd={(mod, semId) =>
+          onAdd={(mod, semId) => {
             setPlan((p) =>
               addModuleToSemester(
                 { ...p, customModules: { ...p.customModules, [mod.moduleCode]: mod } },
                 semId,
                 mod.moduleCode,
               ),
-            )
-          }
+            );
+            setSelectedKey(`${semId}-${mod.moduleCode}`);
+          }}
           onClose={() => setShowCustomModal(false)}
         />
       )}

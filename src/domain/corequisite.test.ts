@@ -23,6 +23,29 @@ describe('parseCorequisiteTree', () => {
       and: [{ or: ['CG2023', 'EE2023'] }, 'MA1508E'],
     });
   });
+
+  it('respects parentheses and OR precedence over AND', () => {
+    const tree = parseCorequisiteTree({
+      moduleCode: 'CS3216',
+      corequisite: '(CS2101 AND CS2103T) OR CS2113T',
+    });
+    expect(tree).toEqual({
+      or: [{ and: ['CS2101', 'CS2103T'] }, 'CS2113T'],
+    });
+
+    expect(
+      checkCorequisites(
+        { moduleCode: 'CS3216', corequisite: '(CS2101 AND CS2103T) OR CS2113T' },
+        new Set(['CS2113T']),
+      ).satisfied,
+    ).toBe(true);
+    expect(
+      checkCorequisites(
+        { moduleCode: 'CS3216', corequisite: '(CS2101 AND CS2103T) OR CS2113T' },
+        new Set(['CS2101']),
+      ).satisfied,
+    ).toBe(false);
+  });
 });
 
 describe('checkCorequisites', () => {

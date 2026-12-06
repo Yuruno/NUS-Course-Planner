@@ -35,6 +35,7 @@ interface PlanGridProps {
   cohortYear: string;
   acadYear: string;
   catalog: Record<string, ModuleInfo>;
+  failedCatalogKeys: Record<string, boolean>;
   customModules: Record<string, ModuleInfo>;
   moduleListsByYear: Record<string, ModuleListItem[]>;
   fallbackModuleList: ModuleListItem[];
@@ -66,6 +67,7 @@ export function PlanGrid({
   cohortYear,
   acadYear,
   catalog,
+  failedCatalogKeys,
   customModules,
   moduleListsByYear,
   fallbackModuleList,
@@ -115,6 +117,27 @@ export function PlanGrid({
     };
   }, []);
 
+  const finishTouchDragRef = useRef<(commit: boolean) => void>(() => {});
+  finishTouchDragRef.current = (commit: boolean) => {
+    const activeDrag = touchDragRef.current;
+    if (!activeDrag) return;
+    const activeDrop = dropTargetRef.current;
+    if (commit && activeDrop) {
+      onMoveModuleRef.current(
+        activeDrag.fromSemesterId,
+        activeDrop.semesterId,
+        activeDrag.code,
+        activeDrop.insertIndex ?? undefined,
+      );
+    }
+    suppressClickUntilRef.current = Date.now() + 450;
+    touchDragRef.current = null;
+    dropTargetRef.current = null;
+    setTouchDrag(null);
+    setDraggedCard(null);
+    setDropTarget(null);
+  };
+
   useEffect(() => {
     if (!isTouchDragging) return;
 
@@ -153,27 +176,8 @@ export function PlanGrid({
       });
     };
 
-    const finishTouchDrag = (commit: boolean) => {
-      const activeDrag = touchDragRef.current;
-      const activeDrop = dropTargetRef.current;
-      if (commit && activeDrag && activeDrop) {
-        onMoveModuleRef.current(
-          activeDrag.fromSemesterId,
-          activeDrop.semesterId,
-          activeDrag.code,
-          activeDrop.insertIndex ?? undefined,
-        );
-      }
-      suppressClickUntilRef.current = Date.now() + 450;
-      touchDragRef.current = null;
-      dropTargetRef.current = null;
-      setTouchDrag(null);
-      setDraggedCard(null);
-      setDropTarget(null);
-    };
-
-    const handleWindowTouchEnd = () => finishTouchDrag(true);
-    const handleWindowTouchCancel = () => finishTouchDrag(false);
+    const handleWindowTouchEnd = () => finishTouchDragRef.current(true);
+    const handleWindowTouchCancel = () => finishTouchDragRef.current(false);
     const handleContextMenu = (e: Event) => e.preventDefault();
 
     window.addEventListener('touchmove', handleWindowTouchMove, { passive: false });
@@ -254,6 +258,9 @@ export function PlanGrid({
     if (pendingTouchRef.current) {
       window.clearTimeout(pendingTouchRef.current.timerId);
       pendingTouchRef.current = null;
+    }
+    if (touchDragRef.current) {
+      finishTouchDragRef.current(true);
     }
   };
 
@@ -437,6 +444,7 @@ export function PlanGrid({
                     sem={sem}
                     semAcadYear={yearAcadYear}
                     catalog={catalog}
+                    failedCatalogKeys={failedCatalogKeys}
                     customModules={customModules}
                     moduleList={moduleListsByYear[yearAcadYear] ?? fallbackModuleList}
                     validation={validation}

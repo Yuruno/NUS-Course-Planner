@@ -117,6 +117,7 @@ export interface ValidationIssue {
   severity: IssueSeverity;
   category: IssueCategory;
   moduleCode?: string;
+  relatedModuleCodes?: string[];
   semesterId?: string;
   title: string;
   detail: string;

@@ -128,4 +128,82 @@ describe('plan storage and JSON import/export', () => {
     const toggledBack = toggleSemesterCompleted(parsed, 'Y1S1');
     expect(toggledBack.semesters.find((s) => s.id === 'Y1S1')?.completed).toBeUndefined();
   });
+
+  it('sanitizes malformed semesters, duplicates, customBuckets, and customModules on import', () => {
+    const malformed = JSON.stringify({
+      semesters: [
+        null,
+        {
+          id: 'Y1S1',
+          year: 'bad',
+          semester: 99,
+          moduleCodes: ['cs1101s', 'CS1101S', '  '],
+        },
+        {
+          id: 'Y1S1',
+          year: 1,
+          semester: 1,
+          moduleCodes: ['CS1231S'],
+        },
+      ],
+      exemptions: ['ma1301', 'MA1301'],
+      customBuckets: [null, { id: 'b1', name: 'Core', targetMcs: -5, patterns: null }],
+      customModules: {
+        ex3001: { moduleCode: 'ex3001', title: 'Exchange' },
+      },
+      settings: { minRegularMcs: 'oops', maxRegularMcs: 22 },
+    });
+
+    const parsed = parseStudyPlanJson(malformed);
+    expect(parsed.semesters).toHaveLength(1);
+    expect(parsed.semesters[0]).toMatchObject({
+      id: 'Y1S1',
+      year: 1,
+      semester: 1,
+      moduleCodes: ['CS1101S'],
+    });
+    expect(parsed.exemptions).toEqual(['MA1301']);
+    expect(parsed.customBuckets).toEqual([
+      { id: 'b1', name: 'Core', targetMcs: 0, patterns: [] },
+    ]);
+    expect(parsed.customModules.EX3001).toMatchObject({
+      moduleCode: 'EX3001',
+      title: 'Exchange',
+      moduleCredit: '4',
+      semesterData: [],
+      isCustom: true,
+    });
+    expect(parsed.settings.minRegularMcs).toBe(18);
+    expect(parsed.settings.maxRegularMcs).toBe(22);
+  });
+
+  it('does not delete a module when moving to a non-existent semester and prunes orphaned custom modules on remove', () => {
+    let plan = createStarterPlan();
+    plan = {
+      ...plan,
+      customModules: {
+        EX3001: {
+          moduleCode: 'EX3001',
+          title: 'Exchange',
+          moduleCredit: '4',
+          semesterData: [],
+          isCustom: true,
+        },
+      },
+    };
+    plan = addModuleToSemester(plan, 'Y1S1', 'EX3001');
+
+    // Invalid target semester leaves plan unchanged
+    const unchanged = moveModuleBetweenSemesters(plan, 'Y1S1', 'NON_EXISTENT', 'EX3001');
+    expect(unchanged.semesters.find((s) => s.id === 'Y1S1')?.moduleCodes).toContain('EX3001');
+
+    // Moving to a valid semester preserves custom module definition
+    const moved = moveModuleBetweenSemesters(plan, 'Y1S1', 'Y1S2', 'EX3001');
+    expect(moved.semesters.find((s) => s.id === 'Y1S2')?.moduleCodes).toContain('EX3001');
+    expect(moved.customModules.EX3001).toBeDefined();
+
+    // Removing the last reference prunes the orphaned custom module
+    const removed = removeModuleFromSemester(moved, 'Y1S2', 'EX3001');
+    expect(removed.customModules.EX3001).toBeUndefined();
+  });
 });

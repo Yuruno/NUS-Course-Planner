@@ -39,4 +39,18 @@ describe('evaluateRequirements', () => {
 
     expect(progress[0].completedMcs).toBe(4);
   });
+
+  it('fills multiple wildcard buckets sequentially up to targetMcs', () => {
+    const multiWildcard: RequirementBucket[] = [
+      { id: 'ue1', name: 'UE 1', targetMcs: 4, patterns: ['*'] },
+      { id: 'ue2', name: 'UE 2', targetMcs: 4, patterns: ['*'] },
+    ];
+    const progress = evaluateRequirements(multiWildcard, [
+      { moduleCode: 'LAJ1201', mcs: 4 },
+      { moduleCode: 'LAC1201', mcs: 4 },
+      { moduleCode: 'LAT1201', mcs: 4 },
+    ]);
+    expect(progress[0]).toMatchObject({ completedMcs: 8, matchedModules: ['LAJ1201', 'LAT1201'] });
+    expect(progress[1]).toMatchObject({ completedMcs: 4, matchedModules: ['LAC1201'] });
+  });
 });

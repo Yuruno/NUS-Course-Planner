@@ -105,4 +105,49 @@ describe('validatePlan', () => {
     expect(result.moduleResults['Y1S2-CS2040S'].prereqSatisfied).toBe(true);
     expect(result.moduleResults['Y1S2-CS2030S'].prereqSatisfied).toBe(true);
   });
+
+  it('does not attach exam clashes to unrelated modules with prefix-matching codes', () => {
+    const plan = createStarterPlan('2025/2026', '2025/2026');
+    plan.semesters[0].moduleCodes = ['CS2040', 'CS2040S', 'MA1521'];
+
+    const catalog: Record<string, ModuleInfo> = {
+      [getCatalogKey('2025/2026', 'CS2040')]: {
+        moduleCode: 'CS2040',
+        title: 'DSA',
+        moduleCredit: '4',
+        semesterData: [{ semester: 1, examDate: '2025-11-26T05:00:00.000Z', examDuration: 120 }],
+      },
+      [getCatalogKey('2025/2026', 'CS2040S')]: {
+        moduleCode: 'CS2040S',
+        title: 'DSA (S)',
+        moduleCredit: '4',
+        semesterData: [{ semester: 1, examDate: '2025-11-25T05:00:00.000Z', examDuration: 120 }],
+      },
+      [getCatalogKey('2025/2026', 'MA1521')]: {
+        moduleCode: 'MA1521',
+        title: 'Calculus',
+        moduleCredit: '4',
+        semesterData: [{ semester: 1, examDate: '2025-11-25T05:30:00.000Z', examDuration: 120 }],
+      },
+    };
+
+    const result = validatePlan(plan, catalog);
+    expect(result.moduleResults['Y1S1-CS2040S'].issues.some((i) => i.category === 'exam-clash')).toBe(true);
+    expect(result.moduleResults['Y1S1-MA1521'].issues.some((i) => i.category === 'exam-clash')).toBe(true);
+    expect(result.moduleResults['Y1S1-CS2040'].issues.some((i) => i.category === 'exam-clash')).toBe(false);
+  });
+
+  it('does not double-count totalMcs for duplicated or exempted+planned modules', () => {
+    const plan = createStarterPlan('2025/2026', '2025/2026');
+    const baselineMcs = validatePlan(plan).totalMcs;
+
+    // Add exempted module MA1301 into Y1S1 and duplicate CS1101S into Y1S2
+    plan.semesters[0].moduleCodes.push('MA1301');
+    plan.semesters[1].moduleCodes.push('CS1101S');
+
+    const result = validatePlan(plan);
+    expect(result.totalMcs).toBe(baselineMcs);
+    expect(result.moduleResults['Y1S1-MA1301'].statusLabel).toBe('Duplicate');
+    expect(result.moduleResults['Y1S2-CS1101S'].statusLabel).toBe('Duplicate');
+  });
 });

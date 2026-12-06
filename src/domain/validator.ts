@@ -87,13 +87,17 @@ export function validatePlan(
   const moduleResults: Record<string, ModuleValidation> = {};
   const semesterResults: Record<string, SemesterValidation> = {};
   const requirementEntries: ModuleCreditEntry[] = [];
+  const countedTotalMcCodes = new Set<string>();
   let totalMcs = 0;
   let plannedModuleCount = 0;
 
   for (const code of exemptionsSet) {
     const mod = resolveModuleForAcadYear(code, plan, catalog, plan.cohortYear);
     const mcs = parseModuleCredits(mod);
-    totalMcs += mcs;
+    if (!countedTotalMcCodes.has(code)) {
+      countedTotalMcCodes.add(code);
+      totalMcs += mcs;
+    }
     requirementEntries.push({ moduleCode: code, mcs });
   }
 
@@ -118,7 +122,10 @@ export function validatePlan(
       const mod = resolveModuleForAcadYear(code, plan, catalog, semAcadYear);
       const mcs = parseModuleCredits(mod);
       semMcs += mcs;
-      totalMcs += mcs;
+      if (!countedTotalMcCodes.has(code)) {
+        countedTotalMcCodes.add(code);
+        totalMcs += mcs;
+      }
       requirementEntries.push({ moduleCode: code, mcs });
 
       if (mod) {
@@ -151,7 +158,10 @@ export function validatePlan(
         semIssues.push(clash);
         issues.push(clash);
         for (const mv of Object.values(moduleResults)) {
-          if (mv.semesterId === sem.id && clash.id.includes(`:${mv.moduleCode}`)) {
+          const matchesClash = clash.relatedModuleCodes
+            ? clash.relatedModuleCodes.includes(mv.moduleCode)
+            : clash.moduleCode === mv.moduleCode;
+          if (mv.semesterId === sem.id && matchesClash) {
             mv.issues.push(clash);
             const updated = pickStatusLabel(mv.issues);
             mv.status = updated.status;

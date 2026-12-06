@@ -140,7 +140,21 @@ export async function fetchModuleInfo(
             joinStaticUrl(options.staticBaseUrl!, `data/${acadYear}/prefixes/${prefix}.json`),
           );
           if (!res.ok) throw new Error(`Static shard ${prefix} not found`);
-          return (await res.json()) as Record<string, ModuleInfo>;
+          const parsed = (await res.json()) as unknown;
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            throw new Error(`Invalid static shard ${prefix}`);
+          }
+          const normalized: Record<string, ModuleInfo> = {};
+          for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+            if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+            const info = normalizeModuleInfo(v as Record<string, unknown>);
+            if (info.moduleCode) {
+              normalized[info.moduleCode] = info;
+            } else if (k) {
+              normalized[k.trim().toUpperCase()] = { ...info, moduleCode: k.trim().toUpperCase() };
+            }
+          }
+          return normalized;
         },
         today,
       );

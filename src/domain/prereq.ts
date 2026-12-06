@@ -16,8 +16,9 @@ export function matchModulePattern(moduleCode: string, pattern: string): boolean
   const code = moduleCode.trim().toUpperCase();
   const pat = stripGradeSuffix(pattern).code;
   if (pat === '*') return true;
-  if (pat.endsWith('%')) {
-    return code.startsWith(pat.slice(0, -1));
+  if (pat.includes('%')) {
+    const regexStr = `^${pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*')}$`;
+    return new RegExp(regexStr).test(code);
   }
   return code === pat;
 }
@@ -137,7 +138,10 @@ export function describeMissingPrereqs(
     const missingOptions = children
       .filter((c) => !evaluatePrereqTree(c, priorModules))
       .map((c) => formatPrereqTree(c));
-    return `${remaining} more of (${missingOptions.slice(0, 4).join(', ')})`;
+    if (missingOptions.length <= 4) {
+      return `${remaining} more of (${missingOptions.join(', ')})`;
+    }
+    return `${remaining} more of (${missingOptions.slice(0, 4).join(', ')}, +${missingOptions.length - 4} more)`;
   }
 
   return '';

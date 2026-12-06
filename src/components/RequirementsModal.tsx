@@ -8,13 +8,30 @@ interface RequirementsModalProps {
   onClose: () => void;
 }
 
+interface DraftBucket {
+  bucket: RequirementBucket;
+  patternsText: string;
+}
+
+function parsePatterns(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((p) => p.trim().toUpperCase())
+    .filter(Boolean);
+}
+
 export function RequirementsModal({
   buckets,
   onSave,
   onReset,
   onClose,
 }: RequirementsModalProps) {
-  const [draft, setDraft] = useState<RequirementBucket[]>(buckets);
+  const [draft, setDraft] = useState<DraftBucket[]>(() =>
+    buckets.map((bucket) => ({
+      bucket,
+      patternsText: bucket.patterns.join(', '),
+    })),
+  );
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -26,61 +43,61 @@ export function RequirementsModal({
           </button>
         </div>
 
-        {draft.map((b, idx) => (
-          <div key={b.id} className="req-editor-row">
-            <div className="form-grid">
-              <input
-                type="text"
-                className="text-input"
-                value={b.name}
-                placeholder="Bucket Name"
-                onChange={(e) => {
-                  const next = [...draft];
-                  next[idx] = { ...b, name: e.target.value };
-                  setDraft(next);
-                }}
-              />
-              <input
-                type="number"
-                className="text-input"
-                value={b.targetMcs}
-                placeholder="Target MCs"
-                onChange={(e) => {
-                  const next = [...draft];
-                  next[idx] = { ...b, targetMcs: Number(e.target.value) || 0 };
-                  setDraft(next);
-                }}
-              />
+        {draft.map((item, idx) => {
+          const b = item.bucket;
+          return (
+            <div key={b.id} className="req-editor-row">
+              <div className="form-grid">
+                <input
+                  type="text"
+                  className="text-input"
+                  value={b.name}
+                  placeholder="Bucket Name"
+                  onChange={(e) => {
+                    const next = [...draft];
+                    next[idx] = { ...item, bucket: { ...b, name: e.target.value } };
+                    setDraft(next);
+                  }}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  className="text-input"
+                  value={b.targetMcs}
+                  placeholder="Target MCs"
+                  onChange={(e) => {
+                    const parsed = Number(e.target.value);
+                    const targetMcs = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+                    const next = [...draft];
+                    next[idx] = { ...item, bucket: { ...b, targetMcs } };
+                    setDraft(next);
+                  }}
+                />
+              </div>
+              <div className="form-row">
+                <input
+                  type="text"
+                  className="text-input"
+                  style={{ flex: 1 }}
+                  value={item.patternsText}
+                  placeholder="Patterns (e.g. CS1101S, CS3%, *)"
+                  onChange={(e) => {
+                    const next = [...draft];
+                    next[idx] = { ...item, patternsText: e.target.value };
+                    setDraft(next);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-danger"
+                  onClick={() => setDraft(draft.filter((_, i) => i !== idx))}
+                >
+                  Delete
+                </button>
+              </div>
             </div>
-            <div className="form-row">
-              <input
-                type="text"
-                className="text-input"
-                style={{ flex: 1 }}
-                value={b.patterns.join(', ')}
-                placeholder="Patterns (e.g. CS1101S, CS3%, *)"
-                onChange={(e) => {
-                  const next = [...draft];
-                  next[idx] = {
-                    ...b,
-                    patterns: e.target.value
-                      .split(',')
-                      .map((p) => p.trim().toUpperCase())
-                      .filter(Boolean),
-                  };
-                  setDraft(next);
-                }}
-              />
-              <button
-                type="button"
-                className="btn btn-sm btn-danger"
-                onClick={() => setDraft(draft.filter((_, i) => i !== idx))}
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
 
         <div className="form-row">
           <button
@@ -90,10 +107,13 @@ export function RequirementsModal({
               setDraft([
                 ...draft,
                 {
-                  id: `bucket-${Date.now()}`,
-                  name: 'New Requirement',
-                  targetMcs: 16,
-                  patterns: [],
+                  bucket: {
+                    id: `bucket-${Date.now()}`,
+                    name: 'New Requirement',
+                    targetMcs: 16,
+                    patterns: [],
+                  },
+                  patternsText: '',
                 },
               ])
             }
@@ -114,7 +134,12 @@ export function RequirementsModal({
             type="button"
             className="btn btn-primary"
             onClick={() => {
-              onSave(draft);
+              onSave(
+                draft.map((item) => ({
+                  ...item.bucket,
+                  patterns: parsePatterns(item.patternsText),
+                })),
+              );
               onClose();
             }}
           >

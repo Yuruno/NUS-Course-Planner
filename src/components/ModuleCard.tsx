@@ -10,6 +10,7 @@ interface ModuleCardProps {
   code: string;
   semester: SemesterSlot;
   mod: ModuleInfo | undefined;
+  metadataUnavailable?: boolean;
   validation: ModuleValidation | undefined;
   isSelected: boolean;
   isDragging: boolean;
@@ -33,6 +34,7 @@ export function ModuleCard({
   code,
   semester,
   mod,
+  metadataUnavailable,
   validation,
   isSelected,
   isDragging,
@@ -147,7 +149,9 @@ export function ModuleCard({
         </div>
       </div>
 
-      <div className="module-title">{mod?.title ?? 'Loading module metadata...'}</div>
+      <div className="module-title">
+        {mod?.title ?? (metadataUnavailable ? 'Metadata unavailable' : 'Loading module metadata...')}
+      </div>
 
       {tags.length > 0 && (
         <div className="module-tags">

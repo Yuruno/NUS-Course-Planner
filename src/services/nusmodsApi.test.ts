@@ -129,4 +129,35 @@ describe('fetchModuleInfo', () => {
     expect(second.source).toBe('cache');
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
+
+  it('falls back to live API without caching when static shard returns invalid JSON shape', async () => {
+    const cache = new DailyCache();
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).includes('/data/2025-2026/prefixes/CS.json')) {
+        return new Response(JSON.stringify(null), { status: 200 });
+      }
+      if (String(url).includes('/modules/CS2040S.json')) {
+        return new Response(
+          JSON.stringify({
+            moduleCode: 'CS2040S',
+            title: 'Data Structures and Algorithms',
+            moduleCredit: '4',
+            semesterData: [{ semester: 1 }],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    });
+
+    const res = await fetchModuleInfo('2025-2026', 'CS2040S', {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      cache,
+      staticBaseUrl: './',
+      today: '2026-12-06',
+    });
+
+    expect(res.data.moduleCode).toBe('CS2040S');
+    expect(cache.getFresh('nusmods:2025-2026:prefix:CS', '2026-12-06')).toBeNull();
+  });
 });

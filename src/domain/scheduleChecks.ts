@@ -59,8 +59,13 @@ export function findExamClashesInSemester(
   modules: ModuleInfo[],
 ): ValidationIssue[] {
   const windows: ExamWindow[] = [];
+  const seenCodes = new Set<string>();
 
   for (const mod of modules) {
+    const code = mod.moduleCode.trim().toUpperCase();
+    if (!code || seenCodes.has(code)) continue;
+    seenCodes.add(code);
+
     const offering = mod.semesterData.find((s) => s.semester === semesterNumber);
     if (!offering?.examDate) continue;
     const startMs = Date.parse(offering.examDate);
@@ -70,7 +75,7 @@ export function findExamClashesInSemester(
         ? offering.examDuration
         : 120;
     windows.push({
-      moduleCode: mod.moduleCode,
+      moduleCode: code,
       startMs,
       endMs: startMs + durationMins * 60_000,
       isoStart: offering.examDate,
@@ -90,6 +95,7 @@ export function findExamClashesInSemester(
           category: 'exam-clash',
           semesterId,
           moduleCode: a.moduleCode,
+          relatedModuleCodes: [a.moduleCode, b.moduleCode],
           title: `Exam clash in ${semesterId}: ${a.moduleCode} & ${b.moduleCode}`,
           detail: `${a.moduleCode} and ${b.moduleCode} have overlapping exam times on ${a.isoStart.slice(0, 10)}.`,
         });

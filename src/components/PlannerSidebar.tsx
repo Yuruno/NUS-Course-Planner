@@ -1,10 +1,9 @@
-import type { PlanValidationResult, RequirementBucket } from '../domain/types';
+import type { PlanValidationResult } from '../domain/types';
 
 interface PlannerSidebarProps {
   validation: PlanValidationResult;
-  buckets: RequirementBucket[];
   hasCustomBuckets: boolean;
-  onFocusModule: (semesterId: string, moduleCode: string) => void;
+  onFocusModule: (semesterId: string, moduleCode?: string) => void;
   onEditRequirements: () => void;
 }
 
@@ -34,7 +33,7 @@ export function PlannerSidebar({
                 type="button"
                 className={`issue-item ${issue.severity}`}
                 onClick={() => {
-                  if (issue.semesterId && issue.moduleCode) {
+                  if (issue.semesterId) {
                     onFocusModule(issue.semesterId, issue.moduleCode);
                   }
                 }}

@@ -10,10 +10,25 @@ export function ExemptionsModal({ exemptions, onSave, onClose }: ExemptionsModal
   const [items, setItems] = useState<string[]>(exemptions);
   const [input, setInput] = useState('');
 
+  const parseCodes = (raw: string): string[] =>
+    raw
+      .split(/[,\s]+/)
+      .map((c) => c.trim().toUpperCase())
+      .filter(Boolean);
+
+  const mergeCodes = (current: string[], raw: string): string[] => {
+    const incoming = parseCodes(raw);
+    if (incoming.length === 0) return current;
+    const merged = [...current];
+    for (const code of incoming) {
+      if (!merged.includes(code)) merged.push(code);
+    }
+    return merged;
+  };
+
   const addCode = () => {
-    const code = input.trim().toUpperCase();
-    if (!code || items.includes(code)) return;
-    setItems([...items, code]);
+    const next = mergeCodes(items, input);
+    if (next !== items) setItems(next);
     setInput('');
   };
 
@@ -68,7 +83,7 @@ export function ExemptionsModal({ exemptions, onSave, onClose }: ExemptionsModal
             type="button"
             className="btn btn-primary"
             onClick={() => {
-              onSave(items);
+              onSave(mergeCodes(items, input));
               onClose();
             }}
           >

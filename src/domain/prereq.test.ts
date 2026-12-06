@@ -13,9 +13,11 @@ describe('matchModulePattern', () => {
     expect(matchModulePattern('CS1101S', 'CS1010')).toBe(false);
   });
 
-  it('matches wildcard % prefixes', () => {
+  it('matches wildcard % prefixes and mid-pattern wildcards', () => {
     expect(matchModulePattern('CS1010S', 'CS1010%:D')).toBe(true);
     expect(matchModulePattern('CS2040S', 'CS1010%')).toBe(false);
+    expect(matchModulePattern('CS2040S', 'CS%S')).toBe(true);
+    expect(matchModulePattern('CS2040', 'CS%S')).toBe(false);
     expect(matchModulePattern('MA1521', '*')).toBe(true);
   });
 });
@@ -69,5 +71,14 @@ describe('formatPrereqTree and describeMissingPrereqs', () => {
       '1 of (CS1231S / MA1100 (C))',
     );
     expect(describeMissingPrereqs(tree, new Set(['CS1101S', 'CS1231S']))).toBe('');
+  });
+
+  it('indicates truncated count when nOf has more than 4 missing options', () => {
+    const tree: PrereqTree = {
+      nOf: [2, ['CS2100:D', 'CS2105:D', 'CS2106:D', 'CS2107:D', 'CS2108:D', 'CS2109S:D']],
+    };
+    expect(describeMissingPrereqs(tree, new Set())).toBe(
+      '2 more of (CS2100, CS2105, CS2106, CS2107, +2 more)',
+    );
   });
 });

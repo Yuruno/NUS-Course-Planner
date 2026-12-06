@@ -66,8 +66,14 @@ describe('findExamClashesInSemester', () => {
   };
 
   it('detects overlapping exams and allows back-to-back exams', () => {
-    expect(findExamClashesInSemester('Y1S1', 1, [modA, modOverlap])).toHaveLength(1);
+    const clashes = findExamClashesInSemester('Y1S1', 1, [modA, modOverlap]);
+    expect(clashes).toHaveLength(1);
+    expect(clashes[0].relatedModuleCodes).toEqual(['CS2040S', 'MA1521']);
     expect(findExamClashesInSemester('Y1S1', 1, [modA, modBackToBack])).toHaveLength(0);
+  });
+
+  it('ignores duplicate module entries so a module never clashes with itself', () => {
+    expect(findExamClashesInSemester('Y1S1', 1, [modA, modA])).toHaveLength(0);
   });
 });
 

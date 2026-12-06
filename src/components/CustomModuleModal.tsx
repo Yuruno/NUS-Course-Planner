@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import type { ModuleInfo } from '../domain/types';
+import type { ModuleInfo, PrereqTree } from '../domain/types';
+
+function parseCustomPrereq(raw: string): PrereqTree | undefined {
+  const parts = raw
+    .split(/(?:,|\bAND\b)/i)
+    .map((p) => p.trim().toUpperCase())
+    .filter(Boolean);
+  if (parts.length === 0) return undefined;
+  if (parts.length === 1) return parts[0];
+  return { and: parts };
+}
 
 interface CustomModuleModalProps {
   semesterId: string;
@@ -33,6 +43,7 @@ export function CustomModuleModal({ semesterId, onAdd, onClose }: CustomModuleMo
           />
           <input
             type="number"
+            min={0}
             className="text-input"
             placeholder="MCs"
             value={mcs}
@@ -67,12 +78,15 @@ export function CustomModuleModal({ semesterId, onAdd, onClose }: CustomModuleMo
             onClick={() => {
               const upper = code.trim().toUpperCase();
               if (!upper) return;
+              const parsedMcs = Number.parseFloat(mcs);
+              const safeMcs =
+                Number.isFinite(parsedMcs) && parsedMcs >= 0 ? String(parsedMcs) : '4';
               onAdd(
                 {
                   moduleCode: upper,
                   title: title.trim() || upper,
-                  moduleCredit: mcs || '4',
-                  prereqTree: prereq.trim() ? prereq.trim().toUpperCase() : undefined,
+                  moduleCredit: safeMcs,
+                  prereqTree: parseCustomPrereq(prereq),
                   preclusion: preclusion.trim() || undefined,
                   semesterData: [],
                   isCustom: true,

@@ -12,6 +12,7 @@ interface SemesterCardProps {
   sem: SemesterSlot;
   semAcadYear: string;
   catalog: Record<string, ModuleInfo>;
+  failedCatalogKeys: Record<string, boolean>;
   customModules: Record<string, ModuleInfo>;
   moduleList: ModuleListItem[];
   validation: PlanValidationResult;
@@ -48,6 +49,7 @@ export function SemesterCard({
   sem,
   semAcadYear,
   catalog,
+  failedCatalogKeys,
   customModules,
   moduleList,
   validation,
@@ -230,6 +232,9 @@ export function SemesterCard({
                       catalog[getCatalogKey(semAcadYear, code)] ??
                       catalog[code]
                     }
+                    metadataUnavailable={Boolean(
+                      failedCatalogKeys[getCatalogKey(semAcadYear, code)],
+                    )}
                     validation={validation.moduleResults[cardKey]}
                     isSelected={selectedKey === cardKey}
                     isDragging={isDragging}
@@ -272,8 +277,13 @@ export function SemesterCard({
                       setIsAdding(false);
                       setAddQuery('');
                     } else if (e.key === 'Enter' && searchResults.length > 0) {
-                      e.preventDefault();
-                      handleSelectResult(searchResults[0].moduleCode);
+                      const firstAvailable = searchResults.find(
+                        (item) => !sem.moduleCodes.includes(item.moduleCode),
+                      );
+                      if (firstAvailable) {
+                        e.preventDefault();
+                        handleSelectResult(firstAvailable.moduleCode);
+                      }
                     }
                   }}
                 />
