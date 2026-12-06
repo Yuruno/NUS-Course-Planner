@@ -10,6 +10,7 @@ import {
   type DraggedModuleState,
   type DropTargetState,
 } from './dragDropUtils';
+import { ResetIcon } from './ResetIcon';
 import { SemesterCard } from './SemesterCard';
 
 interface TouchDragState {
@@ -45,6 +46,8 @@ interface PlanGridProps {
   onToggleYear: (year: number) => void;
   onToggleSemester: (semId: string) => void;
   onToggleCompleted: (semId: string) => void;
+  onResetSemester: (semId: string) => void;
+  onResetYear: (year: number) => void;
   onToggleModule: (key: string) => void;
   onMoveModule: (fromSemId: string, toSemId: string, code: string, targetIndex?: number) => void;
   onRemoveModule: (semId: string, code: string) => void;
@@ -72,6 +75,8 @@ export function PlanGrid({
   onToggleYear,
   onToggleSemester,
   onToggleCompleted,
+  onResetSemester,
+  onResetYear,
   onToggleModule,
   onMoveModule,
   onRemoveModule,
@@ -388,6 +393,20 @@ export function PlanGrid({
                   </button>
                 )}
                 <span className="year-mcs">{yearMcs} MCs</span>
+                {!isYearHidden && (
+                  <button
+                    type="button"
+                    className="icon-danger-btn"
+                    aria-label={`Reset Year ${year}`}
+                    title={`Reset Year ${year} (clear all modules)`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onResetYear(year);
+                    }}
+                  >
+                    <ResetIcon />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="collapse-arrow-btn"
@@ -437,6 +456,7 @@ export function PlanGrid({
                     dropTarget={dropTarget}
                     onToggleSemester={onToggleSemester}
                     onToggleCompleted={onToggleCompleted}
+                    onResetSemester={onResetSemester}
                     onToggleModule={(key) => {
                       if (Date.now() < suppressClickUntilRef.current) return;
                       onToggleModule(key);

@@ -163,6 +163,24 @@ export function toggleSemesterCompleted(plan: StudyPlan, semesterId: string): St
   };
 }
 
+export function resetSemester(plan: StudyPlan, semesterId: string): StudyPlan {
+  return {
+    ...plan,
+    semesters: plan.semesters.map((sem) =>
+      sem.id === semesterId ? { ...sem, moduleCodes: [], completed: undefined } : sem,
+    ),
+  };
+}
+
+export function resetYear(plan: StudyPlan, year: number): StudyPlan {
+  return {
+    ...plan,
+    semesters: plan.semesters.map((sem) =>
+      sem.year === year ? { ...sem, moduleCodes: [], completed: undefined } : sem,
+    ),
+  };
+}
+
 export function parseStudyPlanJson(jsonText: string): StudyPlan {
   const raw = JSON.parse(jsonText) as Partial<StudyPlan>;
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.semesters)) {
