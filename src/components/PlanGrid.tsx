@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type TouchEvent } from 'react';
-import { getCatalogKey, resolveSemesterAcadYear } from '../domain/acadYear';
+import { getCatalogKey, getStudyYearAcadYear, resolveSemesterAcadYear } from '../domain/acadYear';
 import { parseModuleCredits } from '../domain/scheduleChecks';
 import type { ModuleInfo, ModuleListItem, PlanValidationResult, SemesterSlot } from '../domain/types';
 import {
@@ -349,7 +349,9 @@ export function PlanGrid({
         const isYearHidden = Boolean(hiddenYears[year]);
         const hasSt1 = yearSemesters.some((s) => s.semester === 3);
         const hasSt2 = yearSemesters.some((s) => s.semester === 4);
+        const displayAcadYear = getStudyYearAcadYear(cohortYear, year);
         const yearAcadYear = resolveSemesterAcadYear(cohortYear, year, acadYear);
+        const isCatalogClamped = displayAcadYear !== yearAcadYear;
 
         return (
           <div key={year} className={`year-block ${isYearHidden ? 'collapsed' : ''}`}>
@@ -360,7 +362,17 @@ export function PlanGrid({
               }}
             >
               <h2>
-                Year {year} <span className="year-ay">AY {yearAcadYear}</span>
+                Year {year}{' '}
+                <span
+                  className="year-ay"
+                  title={
+                    isCatalogClamped
+                      ? `Using AY ${yearAcadYear} catalog (latest available)`
+                      : undefined
+                  }
+                >
+                  AY {displayAcadYear}
+                </span>
               </h2>
               <div className="year-header-right">
                 {!isYearHidden && (!hasSt1 || !hasSt2) && (

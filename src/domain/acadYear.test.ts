@@ -5,6 +5,7 @@ import {
   getAvailableAcadYears,
   getCatalogKey,
   getCurrentAcadYear,
+  getStudyYearAcadYear,
   normalizeAcadYear,
   parseAcadYearStart,
   resolveSemesterAcadYear,
@@ -38,7 +39,10 @@ describe('acadYear helpers', () => {
     expect(years).toEqual(['2026/2027', '2025/2026', '2024/2025', '2023/2024']);
   });
 
-  it('resolves study year to actual AY and clamps future years to maxAcadYear', () => {
+  it('computes unclamped display AY and clamped catalog AY per study year', () => {
+    expect(getStudyYearAcadYear('2023/2024', 1)).toBe('2023/2024');
+    expect(getStudyYearAcadYear('2023/2024', 4)).toBe('2026/2027');
+
     expect(resolveSemesterAcadYear('2023/2024', 1, '2025/2026')).toBe('2023/2024');
     expect(resolveSemesterAcadYear('2023/2024', 2, '2025/2026')).toBe('2024/2025');
     expect(resolveSemesterAcadYear('2023/2024', 3, '2025/2026')).toBe('2025/2026');

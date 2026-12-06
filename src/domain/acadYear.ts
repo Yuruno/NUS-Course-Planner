@@ -53,7 +53,17 @@ export function getAvailableAcadYears(now: Date = new Date(), pastCount = 4): st
 }
 
 /**
- * Resolves the academic year for a 1-based study year given the student's matriculation cohort.
+ * Returns the calendar academic year for a 1-based study year given the student's cohort
+ * (unclamped, e.g. Cohort 2025/2026 Year 4 -> '2028/2029').
+ */
+export function getStudyYearAcadYear(cohortYear: string, studyYear: number): string {
+  const cohortStart = parseAcadYearStart(cohortYear);
+  if (cohortStart === null) return normalizeAcadYear(cohortYear);
+  return formatAcadYear(cohortStart + Math.max(0, studyYear - 1), '/');
+}
+
+/**
+ * Resolves the catalog academic year for a 1-based study year given the student's cohort.
  * Clamps future years to `maxAcadYear` (the latest published NUSMods AY).
  */
 export function resolveSemesterAcadYear(
