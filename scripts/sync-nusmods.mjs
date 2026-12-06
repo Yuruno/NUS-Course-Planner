@@ -7,6 +7,18 @@ export function getSingaporeDateKey(now = new Date()) {
   return new Date(sgtMs).toISOString().slice(0, 10);
 }
 
+export function getCurrentApiAcadYear(now = new Date()) {
+  const sgt = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+  const year = sgt.getUTCFullYear();
+  const month = sgt.getUTCMonth() + 1;
+  const startYear = month >= 6 ? year : year - 1;
+  return `${startYear}-${startYear + 1}`;
+}
+
+export function getDefaultSyncYears(now = new Date()) {
+  return [getCurrentApiAcadYear(now)];
+}
+
 export function getModulePrefix(moduleCode) {
   const match = String(moduleCode ?? '').trim().toUpperCase().match(/^[A-Z]+/);
   return match ? match[0] : 'OTHER';
@@ -133,7 +145,7 @@ async function main() {
   const args = process.argv.slice(2);
   const force = args.includes('--force');
   const years = args.filter((a) => !a.startsWith('--'));
-  const targetYears = years.length > 0 ? years : ['2025-2026', '2024-2025'];
+  const targetYears = years.length > 0 ? years : getDefaultSyncYears();
 
   for (const year of targetYears) {
     const result = await syncAcademicYear(year, { force });

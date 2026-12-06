@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   buildSnapshotFiles,
   compactModuleRecord,
+  getCurrentApiAcadYear,
+  getDefaultSyncYears,
   syncAcademicYear,
 } from './sync-nusmods.mjs';
 
@@ -99,5 +101,13 @@ describe('syncAcademicYear', () => {
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('getCurrentApiAcadYear and getDefaultSyncYears', () => {
+  it('derives the current NUSMods API academic year dynamically', () => {
+    expect(getCurrentApiAcadYear(new Date('2026-05-15T00:00:00Z'))).toBe('2025-2026');
+    expect(getCurrentApiAcadYear(new Date('2026-08-15T00:00:00Z'))).toBe('2026-2027');
+    expect(getDefaultSyncYears(new Date('2026-08-15T00:00:00Z'))).toEqual(['2026-2027']);
   });
 });
