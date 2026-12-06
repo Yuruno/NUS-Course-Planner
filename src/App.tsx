@@ -5,7 +5,6 @@ import {
   PROTOTYPE_ISSUES,
   PROTOTYPE_SEMESTERS,
   SAMPLE_SEARCH_MODULES,
-  type PrototypeModule,
 } from './prototypeData';
 import {
   THEME_STORAGE_KEY,
@@ -28,7 +27,9 @@ export default function App() {
   const [acadYear, setAcadYear] = useState('2025/2026');
   const [searchQuery, setSearchQuery] = useState('');
   const [issuesOnly, setIssuesOnly] = useState(false);
-  const [selectedCode, setSelectedCode] = useState<string>('CS2040S');
+  const [selectedKey, setSelectedKey] = useState<string | null>('Y1S2-CS2040S');
+  const [hiddenYears, setHiddenYears] = useState<Record<number, boolean>>({});
+  const [hiddenSemesters, setHiddenSemesters] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -44,9 +45,6 @@ export default function App() {
     [],
   );
 
-  const selectedModule: PrototypeModule =
-    allModules.find((m) => m.code === selectedCode) ?? allModules[0];
-
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
@@ -55,6 +53,18 @@ export default function App() {
         m.code.toLowerCase().includes(q) || m.title.toLowerCase().includes(q),
     );
   }, [searchQuery]);
+
+  const focusModuleByCode = (code: string) => {
+    for (const sem of PROTOTYPE_SEMESTERS) {
+      const found = sem.modules.find((m) => m.code === code);
+      if (found) {
+        setHiddenYears((prev) => ({ ...prev, [sem.year]: false }));
+        setHiddenSemesters((prev) => ({ ...prev, [sem.id]: false }));
+        setSelectedKey(`${sem.id}-${found.code}`);
+        return;
+      }
+    }
+  };
 
   const totalMcs = allModules.reduce((sum, m) => sum + m.mcs, 0);
 
@@ -131,7 +141,7 @@ export default function App() {
                   key={item.code}
                   className="search-item"
                   onClick={() => {
-                    setSelectedCode(item.code);
+                    focusModuleByCode(item.code);
                     setSearchQuery('');
                   }}
                 >
@@ -175,13 +185,20 @@ export default function App() {
         <PrototypePlanGrid
           semesters={PROTOTYPE_SEMESTERS}
           issuesOnly={issuesOnly}
-          selectedCode={selectedModule.code}
-          onSelectModule={(mod) => setSelectedCode(mod.code)}
+          selectedKey={selectedKey}
+          hiddenYears={hiddenYears}
+          hiddenSemesters={hiddenSemesters}
+          onToggleYear={(year) =>
+            setHiddenYears((prev) => ({ ...prev, [year]: !prev[year] }))
+          }
+          onToggleSemester={(semId) =>
+            setHiddenSemesters((prev) => ({ ...prev, [semId]: !prev[semId] }))
+          }
+          onToggleModule={(key) =>
+            setSelectedKey((prev) => (prev === key ? null : key))
+          }
         />
-        <PrototypeSidebar
-          selectedModule={selectedModule}
-          onSelectCode={setSelectedCode}
-        />
+        <PrototypeSidebar onSelectCode={focusModuleByCode} />
       </main>
     </div>
   );

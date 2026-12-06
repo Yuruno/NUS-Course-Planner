@@ -1,20 +1,12 @@
-import {
-  PROTOTYPE_ISSUES,
-  PROTOTYPE_REQUIREMENTS,
-  type PrototypeModule,
-} from './prototypeData';
+import { PROTOTYPE_ISSUES, PROTOTYPE_REQUIREMENTS } from './prototypeData';
 
 interface PrototypeSidebarProps {
-  selectedModule: PrototypeModule;
   onSelectCode: (code: string) => void;
 }
 
-export function PrototypeSidebar({
-  selectedModule,
-  onSelectCode,
-}: PrototypeSidebarProps) {
+export function PrototypeSidebar({ onSelectCode }: PrototypeSidebarProps) {
   return (
-    <aside className="sidebar" aria-label="Checks, Requirements and Inspector">
+    <aside className="sidebar" aria-label="Checks and Course Requirements">
       <section className="panel">
         <div className="panel-head">
           <h3>Checks &amp; Issues</h3>
@@ -67,49 +59,7 @@ export function PrototypeSidebar({
           })}
         </div>
       </section>
-
-      <section className="panel">
-        <div className="panel-head">
-          <h3>
-            Inspector · <span className="mono">{selectedModule.code}</span>
-          </h3>
-          {selectedModule.status !== 'ok' && (
-            <span className={`status-tag ${selectedModule.status}`}>
-              {selectedModule.statusLabel}
-            </span>
-          )}
-        </div>
-        <dl className="inspector-dl">
-          <div>
-            <dt>Title</dt>
-            <dd>{selectedModule.title}</dd>
-          </div>
-          <div>
-            <dt>Prerequisites</dt>
-            <dd>{selectedModule.prereqSummary}</dd>
-          </div>
-          <div>
-            <dt>Preclusions</dt>
-            <dd>{selectedModule.preclusionSummary}</dd>
-          </div>
-          <div>
-            <dt>Workload (Lec-Tut-Lab-Proj-Prep)</dt>
-            <dd className="mono">{selectedModule.workload}</dd>
-          </div>
-          <div>
-            <dt>Exam Schedule</dt>
-            <dd>{selectedModule.examInfo}</dd>
-          </div>
-          <div>
-            <dt>Unlocks</dt>
-            <dd>
-              {selectedModule.unlocks.length > 0
-                ? selectedModule.unlocks.join(', ')
-                : 'None listed'}
-            </dd>
-          </div>
-        </dl>
-      </section>
     </aside>
   );
 }
+

@@ -291,7 +291,25 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   margin-bottom: 10px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.year-header:hover {
+  background: var(--surface-subtle);
+}
+
+.year-header:hover .collapse-arrow-btn,
+.semester-head:hover .collapse-arrow-btn {
+  color: var(--text);
+}
+
+.year-block.collapsed .year-header {
+  margin-bottom: 0;
 }
 
 .year-header h2 {
@@ -300,10 +318,44 @@ select {
   font-weight: 700;
 }
 
+.year-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .year-mcs {
   font-size: 12px;
   color: var(--text-muted);
   font-family: var(--font-mono);
+}
+
+.collapse-arrow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.collapse-arrow-btn:hover {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.collapse-chevron {
+  transition: transform 0.15s ease;
+}
+
+.collapse-chevron.collapsed {
+  transform: rotate(-90deg);
 }
 
 .semesters-row {
@@ -323,13 +375,24 @@ select {
   min-height: 150px;
 }
 
+.semester-col.collapsed {
+  min-height: auto;
+}
+
 .semester-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 6px;
+  padding: 2px 2px 6px;
   border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+}
+
+.semester-col.collapsed .semester-head {
+  padding-bottom: 2px;
+  border-bottom: none;
 }
 
 .semester-title {
@@ -595,9 +658,38 @@ select {
   margin: 1px 0 0;
 }
 
+.module-details {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
 @media (max-width: 1020px) {
   .workspace {
     grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    order: -1;
+  }
+
+  .year-header,
+  .semester-head {
+    cursor: default;
+  }
+
+  .year-header:hover {
+    background: transparent;
+  }
+
+  .year-header:hover .collapse-arrow-btn,
+  .semester-head:hover .collapse-arrow-btn {
+    color: var(--text-muted);
+  }
+
+  .collapse-arrow-btn {
+    width: 28px;
+    height: 28px;
   }
 }
 
