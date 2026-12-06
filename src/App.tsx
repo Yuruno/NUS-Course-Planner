@@ -1,205 +1,262 @@
 import { useEffect, useMemo, useState } from 'react';
-import { PrototypePlanGrid } from './PrototypePlanGrid';
-import { PrototypeSidebar } from './PrototypeSidebar';
+import { CustomModuleModal } from './components/CustomModuleModal';
+import { ExemptionsModal } from './components/ExemptionsModal';
+import { PlanGrid } from './components/PlanGrid';
+import { PlannerHeader } from './components/PlannerHeader';
+import { PlannerSidebar } from './components/PlannerSidebar';
+import { PlannerToolbar } from './components/PlannerToolbar';
+import { RequirementsModal } from './components/RequirementsModal';
+import { FALLBACK_MODULES } from './domain/fallbackModules';
+import { createStarterPlan, getProgrammeById } from './domain/templates';
+import type { ModuleInfo, ModuleListItem, StudyPlan } from './domain/types';
+import { validatePlan } from './domain/validator';
+import { getSingaporeDateKey } from './services/dailyCache';
+import { fetchModuleInfo, fetchModuleList } from './services/nusmodsApi';
 import {
-  PROTOTYPE_ISSUES,
-  PROTOTYPE_SEMESTERS,
-  SAMPLE_SEARCH_MODULES,
-} from './prototypeData';
-import {
-  THEME_STORAGE_KEY,
-  resolveInitialTheme,
-  toggleTheme,
-  type Theme,
-} from './theme';
+  addModuleToSemester,
+  addNextYear,
+  addSpecialTerm,
+  loadPlanFromStorage,
+  moveModuleBetweenSemesters,
+  parseStudyPlanJson,
+  removeModuleFromSemester,
+  savePlanToStorage,
+} from './storage/planStorage';
+import { THEME_STORAGE_KEY, resolveInitialTheme, toggleTheme, type Theme } from './theme';
 
-function getInitialTheme(): Theme {
-  try {
-    return resolveInitialTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
-  } catch {
-    return 'dark';
-  }
-}
+const toApiYear = (ay: string) => ay.replace('/', '-');
+const FALLBACK_LIST: ModuleListItem[] = Object.values(FALLBACK_MODULES).map((m) => ({
+  moduleCode: m.moduleCode,
+  title: m.title,
+  semesters: m.semesterData.map((s) => s.semester),
+}));
 
 export default function App() {
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
-  const [programme, setProgramme] = useState('BComp Computer Science (Honours)');
-  const [acadYear, setAcadYear] = useState('2025/2026');
+  const [theme, setTheme] = useState<Theme>(() => {
+    try {
+      return resolveInitialTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
+    } catch {
+      return 'dark';
+    }
+  });
+  const [plan, setPlan] = useState<StudyPlan>(() => {
+    try {
+      return loadPlanFromStorage(window.localStorage);
+    } catch {
+      return createStarterPlan();
+    }
+  });
+  const [moduleList, setModuleList] = useState<ModuleListItem[]>(FALLBACK_LIST);
+  const [catalog, setCatalog] = useState<Record<string, ModuleInfo>>(FALLBACK_MODULES);
+  const [cacheLabel, setCacheLabel] = useState<string>(`${getSingaporeDateKey()} (daily)`);
+  const [notice, setNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [targetSemesterId, setTargetSemesterId] = useState('Y1S1');
   const [issuesOnly, setIssuesOnly] = useState(false);
-  const [selectedKey, setSelectedKey] = useState<string | null>('Y1S2-CS2040S');
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [hiddenYears, setHiddenYears] = useState<Record<number, boolean>>({});
   const [hiddenSemesters, setHiddenSemesters] = useState<Record<string, boolean>>({});
+  const [showExemptions, setShowExemptions] = useState(false);
+  const [showCustomModal, setShowCustomModal] = useState(false);
+  const [showReqModal, setShowReqModal] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
-      // ignore storage errors
+      // ignore
     }
   }, [theme]);
 
-  const allModules = useMemo(
-    () => PROTOTYPE_SEMESTERS.flatMap((sem) => sem.modules),
-    [],
-  );
+  useEffect(() => {
+    savePlanToStorage(plan, typeof window !== 'undefined' ? window.localStorage : undefined);
+  }, [plan]);
+
+  useEffect(() => {
+    let active = true;
+    fetchModuleList(toApiYear(plan.acadYear), { staticBaseUrl: import.meta.env.BASE_URL })
+      .then((res) => {
+        if (!active) return;
+        setModuleList(res.data);
+        setCacheLabel(
+          res.source === 'stale-cache' ? `${res.date} (offline cache)` : `${res.date} (daily)`,
+        );
+      })
+      .catch(() => {
+        if (active) setCacheLabel('offline fallback');
+      });
+    return () => {
+      active = false;
+    };
+  }, [plan.acadYear]);
+
+  useEffect(() => {
+    let active = true;
+    const apiYear = toApiYear(plan.acadYear);
+    const needed = new Set<string>(plan.exemptions);
+    for (const sem of plan.semesters) {
+      for (const code of sem.moduleCodes) needed.add(code);
+    }
+    for (const code of needed) {
+      if (plan.customModules[code]) continue;
+      fetchModuleInfo(apiYear, code, { staticBaseUrl: import.meta.env.BASE_URL })
+        .then((res) => {
+          if (active) setCatalog((prev) => ({ ...prev, [res.data.moduleCode]: res.data }));
+        })
+        .catch(() => {
+          // keep fallback metadata if unavailable
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [plan.acadYear, plan.semesters, plan.exemptions, plan.customModules]);
+
+  const validation = useMemo(() => validatePlan(plan, catalog), [plan, catalog]);
+  const programme = useMemo(() => getProgrammeById(plan.programmeId), [plan.programmeId]);
+  const activeBuckets = plan.customBuckets ?? programme.buckets;
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
-    return SAMPLE_SEARCH_MODULES.filter(
-      (m) =>
-        m.code.toLowerCase().includes(q) || m.title.toLowerCase().includes(q),
-    );
-  }, [searchQuery]);
+    return moduleList
+      .filter((m) => m.moduleCode.toLowerCase().includes(q) || m.title.toLowerCase().includes(q))
+      .slice(0, 12);
+  }, [searchQuery, moduleList]);
 
-  const focusModuleByCode = (code: string) => {
-    for (const sem of PROTOTYPE_SEMESTERS) {
-      const found = sem.modules.find((m) => m.code === code);
-      if (found) {
-        setHiddenYears((prev) => ({ ...prev, [sem.year]: false }));
-        setHiddenSemesters((prev) => ({ ...prev, [sem.id]: false }));
-        setSelectedKey(`${sem.id}-${found.code}`);
-        return;
-      }
+  const handleExport = () => {
+    const blob = new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nus-plan-${toApiYear(plan.acadYear)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportFile = async (file: File) => {
+    try {
+      setPlan(parseStudyPlanJson(await file.text()));
+      setNotice(null);
+    } catch {
+      setNotice('Could not import JSON: invalid study plan format.');
     }
   };
 
-  const totalMcs = allModules.reduce((sum, m) => sum + m.mcs, 0);
-
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar-left">
-          <div className="brand">
-            <h1>NUS Course Planner</h1>
-            <span className="badge-proto">UI Look Review</span>
-          </div>
+      <PlannerHeader
+        programmeId={plan.programmeId}
+        acadYear={plan.acadYear}
+        cacheLabel={cacheLabel}
+        totalMcs={validation.totalMcs}
+        targetMcs={programme.totalTargetMcs}
+        theme={theme}
+        onChangeProgramme={(id) =>
+          setPlan((p) => ({ ...p, programmeId: id, customBuckets: undefined }))
+        }
+        onChangeAcadYear={(ay) => setPlan((p) => ({ ...p, acadYear: ay }))}
+        onToggleTheme={() => setTheme((t) => toggleTheme(t))}
+        onImportFile={handleImportFile}
+        onExportJson={handleExport}
+      />
 
-          <div className="topbar-controls">
-            <select
-              aria-label="Course Programme"
-              className="select-input"
-              value={programme}
-              onChange={(e) => setProgramme(e.target.value)}
-            >
-              <option>BComp Computer Science (Honours)</option>
-              <option>BComp Information Security</option>
-              <option>BEng Computer Engineering</option>
-              <option>BSc Data Science and Analytics</option>
-              <option>Custom Course Plan</option>
-            </select>
+      <PlannerToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchResults={searchResults}
+        targetSemesterId={targetSemesterId}
+        onTargetSemesterChange={setTargetSemesterId}
+        semesters={plan.semesters}
+        onAddModule={(code) => {
+          setPlan((p) => addModuleToSemester(p, targetSemesterId, code));
+          setSearchQuery('');
+          setSelectedKey(`${targetSemesterId}-${code}`);
+        }}
+        exemptions={plan.exemptions}
+        onOpenExemptions={() => setShowExemptions(true)}
+        onOpenCustomModule={() => setShowCustomModal(true)}
+        issuesOnly={issuesOnly}
+        issueCount={validation.issues.length}
+        onToggleIssuesOnly={setIssuesOnly}
+        onAddYear={() => setPlan((p) => addNextYear(p))}
+      />
 
-            <select
-              aria-label="Academic Year"
-              className="select-input"
-              value={acadYear}
-              onChange={(e) => setAcadYear(e.target.value)}
-            >
-              <option>2025/2026</option>
-              <option>2024/2025</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="topbar-right">
-          <span className="cache-note">NUSMods cache: 2026-12-06 (daily)</span>
-          <div className="stat-pill">
-            Planned: <strong>{totalMcs}</strong> / 160 MCs
-          </div>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setTheme((t) => toggleTheme(t))}
-            aria-label="Toggle color theme"
-          >
-            {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-          </button>
-          <button type="button" className="btn">
-            Import JSON
-          </button>
-          <button type="button" className="btn btn-primary">
-            Export JSON
+      {notice && (
+        <div className="banner-msg">
+          <span>{notice}</span>
+          <button type="button" className="btn btn-sm" onClick={() => setNotice(null)}>
+            Dismiss
           </button>
         </div>
-      </header>
-
-      <div className="toolbar">
-        <div className="search-wrap">
-          <input
-            type="text"
-            className="text-input"
-            placeholder="Search NUS modules to add (try CS2040S, MA1521, ST2334)..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          {searchResults.length > 0 && (
-            <div className="search-dropdown">
-              {searchResults.map((item) => (
-                <div
-                  key={item.code}
-                  className="search-item"
-                  onClick={() => {
-                    focusModuleByCode(item.code);
-                    setSearchQuery('');
-                  }}
-                >
-                  <div>
-                    <strong className="mono">{item.code}</strong> {item.title}
-                  </div>
-                  <span className="micro-tag">
-                    {item.mcs} MCs · {item.sem}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="toolbar-meta">
-          <div className="exemptions-pill">
-            Exemptions: <code>MA1301</code> (4 MCs)
-          </div>
-          <button
-            type="button"
-            className={`btn btn-sm ${!issuesOnly ? 'btn-active' : ''}`}
-            onClick={() => setIssuesOnly(false)}
-          >
-            All Modules
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${issuesOnly ? 'btn-active' : ''}`}
-            onClick={() => setIssuesOnly(true)}
-          >
-            Issues Only ({PROTOTYPE_ISSUES.length})
-          </button>
-          <button type="button" className="btn btn-sm">
-            + Add Year / Special Term
-          </button>
-        </div>
-      </div>
+      )}
 
       <main className="workspace">
-        <PrototypePlanGrid
-          semesters={PROTOTYPE_SEMESTERS}
+        <PlanGrid
+          semesters={plan.semesters}
+          catalog={catalog}
+          customModules={plan.customModules}
+          validation={validation}
           issuesOnly={issuesOnly}
           selectedKey={selectedKey}
           hiddenYears={hiddenYears}
           hiddenSemesters={hiddenSemesters}
-          onToggleYear={(year) =>
-            setHiddenYears((prev) => ({ ...prev, [year]: !prev[year] }))
+          onToggleYear={(year) => setHiddenYears((p) => ({ ...p, [year]: !p[year] }))}
+          onToggleSemester={(semId) => setHiddenSemesters((p) => ({ ...p, [semId]: !p[semId] }))}
+          onToggleModule={(key) => setSelectedKey((p) => (p === key ? null : key))}
+          onMoveModule={(fromId, toId, code) =>
+            setPlan((p) => moveModuleBetweenSemesters(p, fromId, toId, code))
           }
-          onToggleSemester={(semId) =>
-            setHiddenSemesters((prev) => ({ ...prev, [semId]: !prev[semId] }))
+          onRemoveModule={(semId, code) =>
+            setPlan((p) => removeModuleFromSemester(p, semId, code))
           }
-          onToggleModule={(key) =>
-            setSelectedKey((prev) => (prev === key ? null : key))
-          }
+          onAddSpecialTerm={(year, sem) => setPlan((p) => addSpecialTerm(p, year, sem))}
         />
-        <PrototypeSidebar onSelectCode={focusModuleByCode} />
+        <PlannerSidebar
+          validation={validation}
+          buckets={activeBuckets}
+          hasCustomBuckets={Boolean(plan.customBuckets)}
+          onFocusModule={(semId, code) => {
+            const slot = plan.semesters.find((s) => s.id === semId);
+            if (slot) setHiddenYears((p) => ({ ...p, [slot.year]: false }));
+            setHiddenSemesters((p) => ({ ...p, [semId]: false }));
+            setSelectedKey(`${semId}-${code}`);
+          }}
+          onEditRequirements={() => setShowReqModal(true)}
+        />
       </main>
+
+      {showExemptions && (
+        <ExemptionsModal
+          exemptions={plan.exemptions}
+          onSave={(items) => setPlan((p) => ({ ...p, exemptions: items }))}
+          onClose={() => setShowExemptions(false)}
+        />
+      )}
+      {showCustomModal && (
+        <CustomModuleModal
+          semesterId={targetSemesterId}
+          onAdd={(mod, semId) =>
+            setPlan((p) =>
+              addModuleToSemester(
+                { ...p, customModules: { ...p.customModules, [mod.moduleCode]: mod } },
+                semId,
+                mod.moduleCode,
+              ),
+            )
+          }
+          onClose={() => setShowCustomModal(false)}
+        />
+      )}
+      {showReqModal && (
+        <RequirementsModal
+          buckets={activeBuckets}
+          onSave={(buckets) => setPlan((p) => ({ ...p, customBuckets: buckets }))}
+          onReset={() => setPlan((p) => ({ ...p, customBuckets: undefined }))}
+          onClose={() => setShowReqModal(false)}
+        />
+      )}
     </div>
   );
 }
