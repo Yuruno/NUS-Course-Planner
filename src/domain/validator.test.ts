@@ -74,4 +74,35 @@ describe('validatePlan', () => {
     // Cohort 2023/2024 resolves to the 2021/2022 CS template revision (32 MC foundation)
     expect(result.requirementProgress.find((b) => b.bucketId === 'cs-foundation')?.targetMcs).toBe(32);
   });
+
+  it('skips offering, exam-clash, and MC-load warnings for completed semesters while keeping prereq & requirement credit', () => {
+    const plan = createStarterPlan('2025/2026', '2025/2026');
+    // Y1S1 only has CS1101S and CS1231S (8 MCs -> would normally trigger underload warning)
+    // and both share an exam slot, plus CS1101S is moved to Sem 2 only in catalog.
+    plan.semesters[0].moduleCodes = ['CS1101S', 'CS1231S'];
+    plan.semesters[0].completed = true;
+
+    const catalog: Record<string, ModuleInfo> = {
+      [getCatalogKey('2025/2026', 'CS1101S')]: {
+        moduleCode: 'CS1101S',
+        title: 'Programming Methodology',
+        moduleCredit: '4',
+        semesterData: [{ semester: 2, examDate: '2025-11-25T05:00:00.000Z', examDuration: 120 }],
+      },
+      [getCatalogKey('2025/2026', 'CS1231S')]: {
+        moduleCode: 'CS1231S',
+        title: 'Discrete Structures',
+        moduleCredit: '4',
+        semesterData: [{ semester: 1, examDate: '2025-11-25T05:00:00.000Z', examDuration: 120 }],
+      },
+    };
+
+    const result = validatePlan(plan, catalog);
+    expect(result.moduleResults['Y1S1-CS1101S'].status).toBe('ok');
+    expect(result.semesterResults['Y1S1'].issues).toHaveLength(0);
+    expect(result.semesterResults['Y1S1'].mcLoadWarning).toBeUndefined();
+    // Subsequent semester still sees CS1101S & CS1231S as satisfied prerequisites
+    expect(result.moduleResults['Y1S2-CS2040S'].prereqSatisfied).toBe(true);
+    expect(result.moduleResults['Y1S2-CS2030S'].prereqSatisfied).toBe(true);
+  });
 });

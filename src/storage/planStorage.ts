@@ -152,6 +152,17 @@ export function addSpecialTerm(
   return { ...plan, semesters: sortSemesters([...plan.semesters, slot]) };
 }
 
+export function toggleSemesterCompleted(plan: StudyPlan, semesterId: string): StudyPlan {
+  return {
+    ...plan,
+    semesters: plan.semesters.map((sem) =>
+      sem.id === semesterId
+        ? { ...sem, completed: sem.completed ? undefined : true }
+        : sem,
+    ),
+  };
+}
+
 export function parseStudyPlanJson(jsonText: string): StudyPlan {
   const raw = JSON.parse(jsonText) as Partial<StudyPlan>;
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.semesters)) {
@@ -168,6 +179,7 @@ export function parseStudyPlanJson(jsonText: string): StudyPlan {
     moduleCodes: Array.isArray(s.moduleCodes)
       ? s.moduleCodes.map((c) => normalizeCode(String(c))).filter(Boolean)
       : [],
+    ...(s.completed ? { completed: true } : {}),
   }));
 
   const acadYear =

@@ -118,7 +118,7 @@ export function validateSingleModule({
     });
   }
 
-  if (mod && !isOfferedInSemester(mod, sem.semester)) {
+  if (!sem.completed && mod && !isOfferedInSemester(mod, sem.semester)) {
     const offeredLabels = mod.semesterData.map((s) => formatSemesterName(s.semester));
     modIssues.push({
       id: `offering:${sem.id}:${code}`,

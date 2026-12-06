@@ -43,6 +43,7 @@ interface PlanGridProps {
   hiddenSemesters: Record<string, boolean>;
   onToggleYear: (year: number) => void;
   onToggleSemester: (semId: string) => void;
+  onToggleCompleted: (semId: string) => void;
   onToggleModule: (key: string) => void;
   onMoveModule: (fromSemId: string, toSemId: string, code: string, targetIndex?: number) => void;
   onRemoveModule: (semId: string, code: string) => void;
@@ -68,6 +69,7 @@ export function PlanGrid({
   hiddenSemesters,
   onToggleYear,
   onToggleSemester,
+  onToggleCompleted,
   onToggleModule,
   onMoveModule,
   onRemoveModule,
@@ -420,6 +422,7 @@ export function PlanGrid({
                     draggedCard={draggedCard}
                     dropTarget={dropTarget}
                     onToggleSemester={onToggleSemester}
+                    onToggleCompleted={onToggleCompleted}
                     onToggleModule={(key) => {
                       if (Date.now() < suppressClickUntilRef.current) return;
                       onToggleModule(key);

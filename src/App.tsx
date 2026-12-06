@@ -22,6 +22,7 @@ import {
   parseStudyPlanJson,
   removeModuleFromSemester,
   savePlanToStorage,
+  toggleSemesterCompleted,
 } from './storage/planStorage';
 import { THEME_STORAGE_KEY, resolveInitialTheme, toggleTheme, type Theme } from './theme';
 
@@ -230,6 +231,7 @@ export default function App() {
           hiddenSemesters={hiddenSemesters}
           onToggleYear={(year) => setHiddenYears((p) => ({ ...p, [year]: !p[year] }))}
           onToggleSemester={(semId) => setHiddenSemesters((p) => ({ ...p, [semId]: !p[semId] }))}
+          onToggleCompleted={(semId) => setPlan((p) => toggleSemesterCompleted(p, semId))}
           onToggleModule={(key) => setSelectedKey((p) => (p === key ? null : key))}
           onMoveModule={(fromId, toId, code, targetIndex) => {
             setPlan((p) => moveModuleBetweenSemesters(p, fromId, toId, code, targetIndex));

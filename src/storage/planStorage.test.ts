@@ -10,6 +10,7 @@ import {
   parseStudyPlanJson,
   removeModuleFromSemester,
   savePlanToStorage,
+  toggleSemesterCompleted,
 } from './planStorage';
 
 describe('plan mutations', () => {
@@ -94,5 +95,17 @@ describe('plan storage and JSON import/export', () => {
     expect(migrated.version).toBe(2);
     expect(migrated.acadYear).toBe('2024/2025');
     expect(migrated.cohortYear).toBe('2024/2025');
+  });
+
+  it('toggles semester completed state and preserves it through JSON serialization', () => {
+    let plan = createStarterPlan();
+    plan = toggleSemesterCompleted(plan, 'Y1S1');
+    expect(plan.semesters.find((s) => s.id === 'Y1S1')?.completed).toBe(true);
+
+    const parsed = parseStudyPlanJson(JSON.stringify(plan));
+    expect(parsed.semesters.find((s) => s.id === 'Y1S1')?.completed).toBe(true);
+
+    const toggledBack = toggleSemesterCompleted(parsed, 'Y1S1');
+    expect(toggledBack.semesters.find((s) => s.id === 'Y1S1')?.completed).toBeUndefined();
   });
 });

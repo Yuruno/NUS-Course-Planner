@@ -53,6 +53,7 @@ export interface SemesterSlot {
   semester: SemesterNumber;
   label: string;
   moduleCodes: string[];
+  completed?: boolean;
 }
 
 export interface RequirementBucket {

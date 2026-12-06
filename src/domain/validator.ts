@@ -144,32 +144,35 @@ export function validatePlan(
       issues.push(...modValidation.issues);
     }
 
-    const examClashes = findExamClashesInSemester(sem.id, sem.semester, semModules);
-    for (const clash of examClashes) {
-      semIssues.push(clash);
-      issues.push(clash);
-      for (const mv of Object.values(moduleResults)) {
-        if (mv.semesterId === sem.id && clash.id.includes(`:${mv.moduleCode}`)) {
-          mv.issues.push(clash);
-          const updated = pickStatusLabel(mv.issues);
-          mv.status = updated.status;
-          mv.statusLabel = updated.label;
+    let mcLoadWarning: string | undefined;
+    if (!sem.completed) {
+      const examClashes = findExamClashesInSemester(sem.id, sem.semester, semModules);
+      for (const clash of examClashes) {
+        semIssues.push(clash);
+        issues.push(clash);
+        for (const mv of Object.values(moduleResults)) {
+          if (mv.semesterId === sem.id && clash.id.includes(`:${mv.moduleCode}`)) {
+            mv.issues.push(clash);
+            const updated = pickStatusLabel(mv.issues);
+            mv.status = updated.status;
+            mv.statusLabel = updated.label;
+          }
         }
       }
-    }
 
-    const mcLoadWarning = checkSemesterMcLoad(sem, semMcs, plan.settings);
-    if (mcLoadWarning) {
-      const loadIssue: ValidationIssue = {
-        id: `mc-load:${sem.id}`,
-        severity: 'warn',
-        category: 'mc-load',
-        semesterId: sem.id,
-        title: `${sem.id}: ${mcLoadWarning}`,
-        detail: `Recommended regular semester load is ${plan.settings.minRegularMcs}–${plan.settings.maxRegularMcs} MCs.`,
-      };
-      semIssues.push(loadIssue);
-      issues.push(loadIssue);
+      mcLoadWarning = checkSemesterMcLoad(sem, semMcs, plan.settings);
+      if (mcLoadWarning) {
+        const loadIssue: ValidationIssue = {
+          id: `mc-load:${sem.id}`,
+          severity: 'warn',
+          category: 'mc-load',
+          semesterId: sem.id,
+          title: `${sem.id}: ${mcLoadWarning}`,
+          detail: `Recommended regular semester load is ${plan.settings.minRegularMcs}–${plan.settings.maxRegularMcs} MCs.`,
+        };
+        semIssues.push(loadIssue);
+        issues.push(loadIssue);
+      }
     }
 
     semesterResults[sem.id] = {

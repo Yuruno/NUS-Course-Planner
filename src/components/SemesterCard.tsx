@@ -20,6 +20,7 @@ interface SemesterCardProps {
   draggedCard: DraggedModuleState | null;
   dropTarget: DropTargetState | null;
   onToggleSemester: (semId: string) => void;
+  onToggleCompleted: (semId: string) => void;
   onToggleModule: (key: string) => void;
   onRemoveModule: (semId: string, code: string) => void;
   onAddModule: (semId: string, code: string) => void;
@@ -53,6 +54,7 @@ export function SemesterCard({
   draggedCard,
   dropTarget,
   onToggleSemester,
+  onToggleCompleted,
   onToggleModule,
   onRemoveModule,
   onAddModule,
@@ -102,7 +104,7 @@ export function SemesterCard({
   return (
     <div
       data-semester-id={sem.id}
-      className={`semester-col ${isHidden ? 'collapsed' : ''} ${isDragOver ? 'drag-over' : ''}`}
+      className={`semester-col ${isHidden ? 'collapsed' : ''} ${sem.completed ? 'completed' : ''} ${isDragOver ? 'drag-over' : ''}`}
       onDragOver={(e) => onDragOverSemester(e, sem.id)}
       onDrop={(e) => onDropOnSemester(e, sem.id)}
     >
@@ -114,6 +116,22 @@ export function SemesterCard({
       >
         <span className="semester-title">{sem.label}</span>
         <div className="semester-stats">
+          <button
+            type="button"
+            className={`sem-complete-btn ${sem.completed ? 'is-completed' : ''}`}
+            aria-pressed={Boolean(sem.completed)}
+            title={
+              sem.completed
+                ? 'Marked as completed (skips offering, exam clash, and MC load warnings)'
+                : 'Mark semester as completed'
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleCompleted(sem.id);
+            }}
+          >
+            {sem.completed ? '✓ Done' : 'Done'}
+          </button>
           {semRes?.weeklyHours != null && <span>~{semRes.weeklyHours}h/wk</span>}
           <span
             className={`mc-badge ${semRes?.mcLoadWarning ? 'warn' : ''}`}
