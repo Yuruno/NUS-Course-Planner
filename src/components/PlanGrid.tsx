@@ -54,6 +54,7 @@ interface PlanGridProps {
   onAddModule: (semId: string, code: string) => void;
   onOpenCustomModule: (semId: string) => void;
   onAddSpecialTerm: (year: number, sem: 3 | 4) => void;
+  onAddYear: () => void;
 }
 
 const isMobileViewport = () =>
@@ -83,6 +84,7 @@ export function PlanGrid({
   onAddModule,
   onOpenCustomModule,
   onAddSpecialTerm,
+  onAddYear,
 }: PlanGridProps) {
   const [draggedCard, setDraggedCard] = useState<DraggedModuleState | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTargetState | null>(null);
@@ -380,18 +382,6 @@ export function PlanGrid({
                 </span>
               </h2>
               <div className="year-header-right">
-                {!isYearHidden && (!hasSt1 || !hasSt2) && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onAddSpecialTerm(year, !hasSt1 ? 3 : 4);
-                    }}
-                  >
-                    + {!hasSt1 ? 'Special Term I' : 'Special Term II'}
-                  </button>
-                )}
                 <span className="year-mcs">{yearMcs} MCs</span>
                 {!isYearHidden && (
                   <button
@@ -474,11 +464,28 @@ export function PlanGrid({
                     onTouchEndCard={handleTouchEndCard}
                   />
                 ))}
+                {(!hasSt1 || !hasSt2) && (
+                  <button
+                    type="button"
+                    className="add-action-btn add-special-term-btn"
+                    onClick={() => onAddSpecialTerm(year, !hasSt1 ? 3 : 4)}
+                  >
+                    + {!hasSt1 ? 'Add Special Term I' : 'Add Special Term II'}
+                  </button>
+                )}
               </div>
             )}
           </div>
         );
       })}
+
+      <button
+        type="button"
+        className="add-action-btn add-year-btn"
+        onClick={onAddYear}
+      >
+        + Add Year
+      </button>
 
       {touchDrag && (() => {
         const dragSem = semesters.find((s) => s.id === touchDrag.fromSemesterId);

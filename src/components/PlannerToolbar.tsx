@@ -4,7 +4,6 @@ interface PlannerToolbarProps {
   issuesOnly: boolean;
   issueCount: number;
   onToggleIssuesOnly: (val: boolean) => void;
-  onAddYear: () => void;
 }
 
 export function PlannerToolbar({
@@ -13,7 +12,6 @@ export function PlannerToolbar({
   issuesOnly,
   issueCount,
   onToggleIssuesOnly,
-  onAddYear,
 }: PlannerToolbarProps) {
   return (
     <div className="toolbar">
@@ -40,9 +38,6 @@ export function PlannerToolbar({
           onClick={() => onToggleIssuesOnly(true)}
         >
           Issues Only ({issueCount})
-        </button>
-        <button type="button" className="btn btn-sm" onClick={onAddYear}>
-          + Add Year
         </button>
       </div>
     </div>

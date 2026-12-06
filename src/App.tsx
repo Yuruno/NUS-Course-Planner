@@ -201,7 +201,6 @@ export default function App() {
         issuesOnly={issuesOnly}
         issueCount={validation.issues.length}
         onToggleIssuesOnly={setIssuesOnly}
-        onAddYear={() => setPlan((p) => addNextYear(p))}
       />
 
       {notice && (
@@ -255,6 +254,7 @@ export default function App() {
             setShowCustomModal(true);
           }}
           onAddSpecialTerm={(year, sem) => setPlan((p) => addSpecialTerm(p, year, sem))}
+          onAddYear={() => setPlan((p) => addNextYear(p))}
         />
         <PlannerSidebar
           validation={validation}

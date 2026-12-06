@@ -857,6 +857,35 @@ select {
   background: var(--surface);
 }
 
+.add-action-btn {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: filter 0.12s ease, border-style 0.12s ease;
+}
+
+.add-action-btn:hover {
+  border-style: solid;
+  filter: brightness(1.08);
+}
+
+.add-special-term-btn {
+  grid-column: 1 / -1;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.add-year-btn {
+  padding: 10px 14px;
+}
+
 .sem-inline-add {
   display: flex;
   flex-direction: column;
