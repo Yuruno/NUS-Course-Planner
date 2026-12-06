@@ -72,9 +72,11 @@ export function PrototypePlanGrid({
                               <span className="module-code">{mod.code}</span>
                               <div className="module-card-right">
                                 <span className="module-mc">{mod.mcs} MCs</span>
-                                <span className={`status-tag ${mod.status}`}>
-                                  {mod.statusLabel}
-                                </span>
+                                {mod.status !== 'ok' && (
+                                  <span className={`status-tag ${mod.status}`}>
+                                    {mod.statusLabel}
+                                  </span>
+                                )}
                               </div>
                             </div>
                             <div className="module-title">{mod.title}</div>

@@ -372,7 +372,6 @@ select {
   text-align: left;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--ok-border);
   border-radius: var(--radius);
   padding: 8px 10px;
   cursor: pointer;
@@ -381,21 +380,30 @@ select {
   gap: 4px;
 }
 
-.module-card:hover {
-  border-color: var(--border-strong);
-}
-
-.module-card.selected {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-
 .module-card.status-warn {
-  border-left-color: #f59e0b;
+  border-left: 3px solid #f59e0b;
 }
 
 .module-card.status-error {
-  border-left-color: #ef4444;
+  border-left: 3px solid #ef4444;
+}
+
+.module-card:hover,
+.module-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.module-card.status-warn:hover,
+.module-card.status-warn.selected {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 1px #f59e0b;
+}
+
+.module-card.status-error:hover,
+.module-card.status-error.selected {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 1px #ef4444;
 }
 
 .module-card-top,

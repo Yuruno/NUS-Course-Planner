@@ -73,9 +73,11 @@ export function PrototypeSidebar({
           <h3>
             Inspector · <span className="mono">{selectedModule.code}</span>
           </h3>
-          <span className={`status-tag ${selectedModule.status}`}>
-            {selectedModule.statusLabel}
-          </span>
+          {selectedModule.status !== 'ok' && (
+            <span className={`status-tag ${selectedModule.status}`}>
+              {selectedModule.statusLabel}
+            </span>
+          )}
         </div>
         <dl className="inspector-dl">
           <div>
