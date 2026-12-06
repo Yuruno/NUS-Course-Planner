@@ -360,26 +360,6 @@ select {
   color: var(--text);
 }
 
-.icon-danger-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.icon-danger-btn:hover {
-  background: var(--err-bg);
-  border-color: var(--err-border);
-  color: var(--err-text);
-}
-
 .collapse-chevron {
   transition: transform 0.15s ease;
 }

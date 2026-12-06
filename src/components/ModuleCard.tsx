@@ -4,7 +4,6 @@ import { extractPrecludedCodes } from '../domain/preclusion';
 import { formatPrereqTree } from '../domain/prereq';
 import { computeWeeklyWorkloadHours, formatSemesterName, parseModuleCredits } from '../domain/scheduleChecks';
 import type { ModuleInfo, ModuleValidation, SemesterSlot } from '../domain/types';
-import { TrashIcon } from './TrashIcon';
 
 interface ModuleCardProps {
   code: string;
@@ -131,19 +130,6 @@ export function ModuleCard({
         <div className="module-card-right">
           <span className="module-mc">{mcs} MCs</span>
           {status !== 'ok' && <span className={`status-tag ${status}`}>{statusLabel}</span>}
-          <button
-            type="button"
-            className="icon-danger-btn"
-            aria-label={`Remove ${code}`}
-            title={`Remove ${code}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemoveModule();
-            }}
-            onKeyDown={(e) => e.stopPropagation()}
-          >
-            <TrashIcon />
-          </button>
         </div>
       </div>
 
@@ -213,6 +199,16 @@ export function ModuleCard({
               </dd>
             </div>
           </dl>
+
+          <div className="card-actions">
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              onClick={onRemoveModule}
+            >
+              Remove
+            </button>
+          </div>
         </div>
       )}
     </div>

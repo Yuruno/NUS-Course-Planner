@@ -26,8 +26,6 @@ import {
   moveModuleBetweenSemesters,
   parseStudyPlanJson,
   removeModuleFromSemester,
-  removeSemester,
-  removeYear,
   savePlanToStorage,
   toggleSemesterCompleted,
 } from './storage/planStorage';
@@ -230,14 +228,6 @@ export default function App() {
           onToggleYear={(year) => setHiddenYears((p) => ({ ...p, [year]: !p[year] }))}
           onToggleSemester={(semId) => setHiddenSemesters((p) => ({ ...p, [semId]: !p[semId] }))}
           onToggleCompleted={(semId) => setPlan((p) => toggleSemesterCompleted(p, semId))}
-          onRemoveSemester={(semId) => {
-            setPlan((p) => removeSemester(p, semId));
-            setSelectedKey((prev) => (prev?.startsWith(`${semId}-`) ? null : prev));
-          }}
-          onRemoveYear={(year) => {
-            setPlan((p) => removeYear(p, year));
-            setSelectedKey((prev) => (prev?.startsWith(`Y${year}`) ? null : prev));
-          }}
           onToggleModule={(key) => setSelectedKey((p) => (p === key ? null : key))}
           onMoveModule={(fromId, toId, code, targetIndex) => {
             setPlan((p) => moveModuleBetweenSemesters(p, fromId, toId, code, targetIndex));
