@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PrototypePlanGrid } from './PrototypePlanGrid';
 import { PrototypeSidebar } from './PrototypeSidebar';
 import {
@@ -7,13 +7,37 @@ import {
   SAMPLE_SEARCH_MODULES,
   type PrototypeModule,
 } from './prototypeData';
+import {
+  THEME_STORAGE_KEY,
+  resolveInitialTheme,
+  toggleTheme,
+  type Theme,
+} from './theme';
+
+function getInitialTheme(): Theme {
+  try {
+    return resolveInitialTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
+  } catch {
+    return 'dark';
+  }
+}
 
 export default function App() {
+  const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [programme, setProgramme] = useState('BComp Computer Science (Honours)');
   const [acadYear, setAcadYear] = useState('2025/2026');
   const [searchQuery, setSearchQuery] = useState('');
   const [issuesOnly, setIssuesOnly] = useState(false);
   const [selectedCode, setSelectedCode] = useState<string>('CS2040S');
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
 
   const allModules = useMemo(
     () => PROTOTYPE_SEMESTERS.flatMap((sem) => sem.modules),
@@ -74,6 +98,14 @@ export default function App() {
           <div className="stat-pill">
             Planned: <strong>{totalMcs}</strong> / 160 MCs
           </div>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setTheme((t) => toggleTheme(t))}
+            aria-label="Toggle color theme"
+          >
+            {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+          </button>
           <button type="button" className="btn">
             Import JSON
           </button>
