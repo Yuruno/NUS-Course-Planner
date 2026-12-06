@@ -26,6 +26,26 @@ describe('plan mutations', () => {
     expect(plan.semesters.find((s) => s.id === 'Y3S1')?.moduleCodes).not.toContain('CS3244');
   });
 
+  it('reorders modules within a semester and moves to target index across semesters', () => {
+    let plan = createStarterPlan();
+    plan = addModuleToSemester(plan, 'Y1S1', 'CS3244');
+    const y1s1Before = plan.semesters.find((s) => s.id === 'Y1S1')!.moduleCodes;
+    expect(y1s1Before[y1s1Before.length - 1]).toBe('CS3244');
+
+    // Move CS3244 to index 0 within Y1S1
+    plan = moveModuleBetweenSemesters(plan, 'Y1S1', 'Y1S1', 'CS3244', 0);
+    expect(plan.semesters.find((s) => s.id === 'Y1S1')!.moduleCodes[0]).toBe('CS3244');
+
+    // Move first item downwards to index 2
+    plan = moveModuleBetweenSemesters(plan, 'Y1S1', 'Y1S1', 'CS3244', 2);
+    expect(plan.semesters.find((s) => s.id === 'Y1S1')!.moduleCodes[1]).toBe('CS3244');
+
+    // Move CS3244 across semesters into Y1S2 at index 0
+    plan = moveModuleBetweenSemesters(plan, 'Y1S1', 'Y1S2', 'CS3244', 0);
+    expect(plan.semesters.find((s) => s.id === 'Y1S1')!.moduleCodes).not.toContain('CS3244');
+    expect(plan.semesters.find((s) => s.id === 'Y1S2')!.moduleCodes[0]).toBe('CS3244');
+  });
+
   it('adds new years and special terms in chronological order', () => {
     let plan = createStarterPlan();
     plan = addSpecialTerm(plan, 1, 3);

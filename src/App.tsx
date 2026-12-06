@@ -197,6 +197,7 @@ export default function App() {
           semesters={plan.semesters}
           catalog={catalog}
           customModules={plan.customModules}
+          moduleList={moduleList}
           validation={validation}
           issuesOnly={issuesOnly}
           selectedKey={selectedKey}
@@ -205,12 +206,21 @@ export default function App() {
           onToggleYear={(year) => setHiddenYears((p) => ({ ...p, [year]: !p[year] }))}
           onToggleSemester={(semId) => setHiddenSemesters((p) => ({ ...p, [semId]: !p[semId] }))}
           onToggleModule={(key) => setSelectedKey((p) => (p === key ? null : key))}
-          onMoveModule={(fromId, toId, code) =>
-            setPlan((p) => moveModuleBetweenSemesters(p, fromId, toId, code))
-          }
+          onMoveModule={(fromId, toId, code, targetIndex) => {
+            setPlan((p) => moveModuleBetweenSemesters(p, fromId, toId, code, targetIndex));
+            setSelectedKey((prev) => (prev === `${fromId}-${code}` ? `${toId}-${code}` : prev));
+          }}
           onRemoveModule={(semId, code) =>
             setPlan((p) => removeModuleFromSemester(p, semId, code))
           }
+          onAddModule={(semId, code) => {
+            setPlan((p) => addModuleToSemester(p, semId, code));
+            setSelectedKey(`${semId}-${code}`);
+          }}
+          onOpenCustomModule={(semId) => {
+            setTargetSemesterId(semId);
+            setShowCustomModal(true);
+          }}
           onAddSpecialTerm={(year, sem) => setPlan((p) => addSpecialTerm(p, year, sem))}
         />
         <PlannerSidebar

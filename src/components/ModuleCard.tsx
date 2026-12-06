@@ -1,3 +1,4 @@
+import type { DragEvent, TouchEvent } from 'react';
 import { checkCorequisites } from '../domain/corequisite';
 import { extractPrecludedCodes } from '../domain/preclusion';
 import { formatPrereqTree } from '../domain/prereq';
@@ -7,25 +8,42 @@ import type { ModuleInfo, ModuleValidation, SemesterSlot } from '../domain/types
 interface ModuleCardProps {
   code: string;
   semester: SemesterSlot;
-  allSemesters: SemesterSlot[];
   mod: ModuleInfo | undefined;
   validation: ModuleValidation | undefined;
   isSelected: boolean;
+  isDragging: boolean;
+  dropIndicator: 'before' | 'after' | null;
   onToggleSelect: () => void;
-  onMoveModule: (toSemesterId: string) => void;
   onRemoveModule: () => void;
+  onDragStartCard: (e: DragEvent<HTMLDivElement>, semId: string, code: string) => void;
+  onDragEndCard: () => void;
+  onDragOverCard: (
+    e: DragEvent<HTMLDivElement>,
+    semId: string,
+    code: string,
+    position: 'before' | 'after',
+  ) => void;
+  onTouchStartCard: (e: TouchEvent<HTMLDivElement>, semId: string, code: string) => void;
+  onTouchMoveCard: (e: TouchEvent<HTMLDivElement>) => void;
+  onTouchEndCard: () => void;
 }
 
 export function ModuleCard({
   code,
   semester,
-  allSemesters,
   mod,
   validation,
   isSelected,
+  isDragging,
+  dropIndicator,
   onToggleSelect,
-  onMoveModule,
   onRemoveModule,
+  onDragStartCard,
+  onDragEndCard,
+  onDragOverCard,
+  onTouchStartCard,
+  onTouchMoveCard,
+  onTouchEndCard,
 }: ModuleCardProps) {
   const status = validation?.status ?? 'ok';
   const statusLabel = validation?.statusLabel ?? 'OK';
@@ -64,11 +82,25 @@ export function ModuleCard({
     ? `${offering.examDate.slice(0, 10)} · ${offering.examDuration ?? 120} mins`
     : 'No Exam listed';
 
+  const cardClasses = [
+    'module-card',
+    `status-${status}`,
+    isSelected ? 'selected' : '',
+    isDragging ? 'dragging' : '',
+    dropIndicator === 'before' ? 'drop-before' : '',
+    dropIndicator === 'after' ? 'drop-after' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <div
       role="button"
       tabIndex={0}
-      className={`module-card status-${status} ${isSelected ? 'selected' : ''}`}
+      draggable
+      data-module-card={code}
+      data-sem-id={semester.id}
+      className={cardClasses}
       aria-expanded={isSelected}
       onClick={onToggleSelect}
       onKeyDown={(e) => {
@@ -77,6 +109,21 @@ export function ModuleCard({
           onToggleSelect();
         }
       }}
+      onDragStart={(e) => onDragStartCard(e, semester.id, code)}
+      onDragEnd={onDragEndCard}
+      onDragOver={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const pos = e.clientY - rect.top < rect.height / 2 ? 'before' : 'after';
+        onDragOverCard(e, semester.id, code, pos);
+      }}
+      onTouchStart={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('button, input, select, textarea, a')) return;
+        onTouchStartCard(e, semester.id, code);
+      }}
+      onTouchMove={onTouchMoveCard}
+      onTouchEnd={onTouchEndCard}
+      onTouchCancel={onTouchEndCard}
     >
       <div className="module-card-top">
         <span className="module-code">{code}</span>
@@ -151,18 +198,6 @@ export function ModuleCard({
           </dl>
 
           <div className="card-actions">
-            <select
-              aria-label={`Move ${code} to semester`}
-              className="select-input"
-              value={semester.id}
-              onChange={(e) => onMoveModule(e.target.value)}
-            >
-              {allSemesters.map((s) => (
-                <option key={s.id} value={s.id}>
-                  Move to {s.id}
-                </option>
-              ))}
-            </select>
             <button
               type="button"
               className="btn btn-sm btn-danger"

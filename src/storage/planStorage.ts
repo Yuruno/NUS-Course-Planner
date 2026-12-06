@@ -60,10 +60,65 @@ export function moveModuleBetweenSemesters(
   fromSemesterId: string,
   toSemesterId: string,
   moduleCode: string,
+  targetIndex?: number,
 ): StudyPlan {
-  if (fromSemesterId === toSemesterId) return plan;
-  const removed = removeModuleFromSemester(plan, fromSemesterId, moduleCode);
-  return addModuleToSemester(removed, toSemesterId, moduleCode);
+  const code = normalizeCode(moduleCode);
+  if (!code) return plan;
+
+  if (fromSemesterId === toSemesterId) {
+    if (targetIndex === undefined) return plan;
+    return {
+      ...plan,
+      semesters: plan.semesters.map((sem) => {
+        if (sem.id !== fromSemesterId) return sem;
+        const currentIndex = sem.moduleCodes.indexOf(code);
+        if (currentIndex === -1) return sem;
+        const without = sem.moduleCodes.filter((c) => c !== code);
+        const adjustedIndex = currentIndex < targetIndex ? targetIndex - 1 : targetIndex;
+        const clampedIndex = Math.max(0, Math.min(adjustedIndex, without.length));
+        const nextCodes = [
+          ...without.slice(0, clampedIndex),
+          code,
+          ...without.slice(clampedIndex),
+        ];
+        return { ...sem, moduleCodes: nextCodes };
+      }),
+    };
+  }
+
+  const fromHasCode = plan.semesters.some(
+    (s) => s.id === fromSemesterId && s.moduleCodes.includes(code),
+  );
+  if (!fromHasCode) return plan;
+
+  const removed = removeModuleFromSemester(plan, fromSemesterId, code);
+  return {
+    ...removed,
+    semesters: removed.semesters.map((sem) => {
+      if (sem.id !== toSemesterId) return sem;
+      const existingIndex = sem.moduleCodes.indexOf(code);
+      const baseCodes =
+        existingIndex === -1
+          ? sem.moduleCodes
+          : sem.moduleCodes.filter((c) => c !== code);
+      if (targetIndex === undefined) {
+        return existingIndex === -1
+          ? { ...sem, moduleCodes: [...baseCodes, code] }
+          : sem;
+      }
+      const adjustedIndex =
+        existingIndex !== -1 && existingIndex < targetIndex ? targetIndex - 1 : targetIndex;
+      const clampedIndex = Math.max(0, Math.min(adjustedIndex, baseCodes.length));
+      return {
+        ...sem,
+        moduleCodes: [
+          ...baseCodes.slice(0, clampedIndex),
+          code,
+          ...baseCodes.slice(clampedIndex),
+        ],
+      };
+    }),
+  };
 }
 
 export function addNextYear(plan: StudyPlan): StudyPlan {

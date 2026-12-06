@@ -1,10 +1,38 @@
-import type { ModuleInfo, PlanValidationResult, SemesterSlot } from '../domain/types';
+import { useEffect, useRef, useState, type DragEvent, type TouchEvent } from 'react';
+import { parseModuleCredits } from '../domain/scheduleChecks';
+import type { ModuleInfo, ModuleListItem, PlanValidationResult, SemesterSlot } from '../domain/types';
+import {
+  LONG_PRESS_DELAY_MS,
+  computeCardInsertIndex,
+  exceededMoveThreshold,
+  resolveDropTargetFromElement,
+  type DraggedModuleState,
+  type DropTargetState,
+} from './dragDropUtils';
 import { SemesterCard } from './SemesterCard';
+
+interface TouchDragState {
+  fromSemesterId: string;
+  code: string;
+  x: number;
+  y: number;
+  width: number;
+}
+
+interface PendingTouchPress {
+  timerId: number;
+  fromSemesterId: string;
+  code: string;
+  startX: number;
+  startY: number;
+  width: number;
+}
 
 interface PlanGridProps {
   semesters: SemesterSlot[];
   catalog: Record<string, ModuleInfo>;
   customModules: Record<string, ModuleInfo>;
+  moduleList: ModuleListItem[];
   validation: PlanValidationResult;
   issuesOnly: boolean;
   selectedKey: string | null;
@@ -13,8 +41,10 @@ interface PlanGridProps {
   onToggleYear: (year: number) => void;
   onToggleSemester: (semId: string) => void;
   onToggleModule: (key: string) => void;
-  onMoveModule: (fromSemId: string, toSemId: string, code: string) => void;
+  onMoveModule: (fromSemId: string, toSemId: string, code: string, targetIndex?: number) => void;
   onRemoveModule: (semId: string, code: string) => void;
+  onAddModule: (semId: string, code: string) => void;
+  onOpenCustomModule: (semId: string) => void;
   onAddSpecialTerm: (year: number, sem: 3 | 4) => void;
 }
 
@@ -25,6 +55,7 @@ export function PlanGrid({
   semesters,
   catalog,
   customModules,
+  moduleList,
   validation,
   issuesOnly,
   selectedKey,
@@ -35,12 +66,271 @@ export function PlanGrid({
   onToggleModule,
   onMoveModule,
   onRemoveModule,
+  onAddModule,
+  onOpenCustomModule,
   onAddSpecialTerm,
 }: PlanGridProps) {
+  const [draggedCard, setDraggedCard] = useState<DraggedModuleState | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTargetState | null>(null);
+  const [touchDrag, setTouchDrag] = useState<TouchDragState | null>(null);
+
+  const pendingTouchRef = useRef<PendingTouchPress | null>(null);
+  const touchDragRef = useRef<TouchDragState | null>(null);
+  const dropTargetRef = useRef<DropTargetState | null>(null);
+  const semestersRef = useRef(semesters);
+  const onMoveModuleRef = useRef(onMoveModule);
+  const suppressClickUntilRef = useRef(0);
+
+  touchDragRef.current = touchDrag;
+  dropTargetRef.current = dropTarget;
+  semestersRef.current = semesters;
+  onMoveModuleRef.current = onMoveModule;
+
+  const isTouchDragging = touchDrag !== null;
+
+  useEffect(() => {
+    return () => {
+      if (pendingTouchRef.current) {
+        window.clearTimeout(pendingTouchRef.current.timerId);
+        pendingTouchRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isTouchDragging) return;
+
+    const handleWindowTouchMove = (e: globalThis.TouchEvent) => {
+      if (e.touches.length === 0) return;
+      e.preventDefault();
+      const touch = e.touches[0];
+
+      setTouchDrag((prev) =>
+        prev ? { ...prev, x: touch.clientX, y: touch.clientY } : null,
+      );
+
+      if (touch.clientY < 72) {
+        window.scrollBy(0, -10);
+      } else if (touch.clientY > window.innerHeight - 72) {
+        window.scrollBy(0, 10);
+      }
+
+      const el = document.elementFromPoint(touch.clientX, touch.clientY);
+      const nextDrop = resolveDropTargetFromElement(
+        el,
+        touch.clientY,
+        semestersRef.current,
+      );
+      dropTargetRef.current = nextDrop;
+      setDropTarget((prev) => {
+        if (
+          prev?.semesterId === nextDrop?.semesterId &&
+          prev?.insertIndex === nextDrop?.insertIndex &&
+          prev?.indicatorKey === nextDrop?.indicatorKey &&
+          prev?.indicatorPos === nextDrop?.indicatorPos
+        ) {
+          return prev;
+        }
+        return nextDrop;
+      });
+    };
+
+    const finishTouchDrag = (commit: boolean) => {
+      const activeDrag = touchDragRef.current;
+      const activeDrop = dropTargetRef.current;
+      if (commit && activeDrag && activeDrop) {
+        onMoveModuleRef.current(
+          activeDrag.fromSemesterId,
+          activeDrop.semesterId,
+          activeDrag.code,
+          activeDrop.insertIndex ?? undefined,
+        );
+      }
+      suppressClickUntilRef.current = Date.now() + 450;
+      touchDragRef.current = null;
+      dropTargetRef.current = null;
+      setTouchDrag(null);
+      setDraggedCard(null);
+      setDropTarget(null);
+    };
+
+    const handleWindowTouchEnd = () => finishTouchDrag(true);
+    const handleWindowTouchCancel = () => finishTouchDrag(false);
+    const handleContextMenu = (e: Event) => e.preventDefault();
+
+    window.addEventListener('touchmove', handleWindowTouchMove, { passive: false });
+    window.addEventListener('touchend', handleWindowTouchEnd);
+    window.addEventListener('touchcancel', handleWindowTouchCancel);
+    window.addEventListener('contextmenu', handleContextMenu);
+
+    return () => {
+      window.removeEventListener('touchmove', handleWindowTouchMove);
+      window.removeEventListener('touchend', handleWindowTouchEnd);
+      window.removeEventListener('touchcancel', handleWindowTouchCancel);
+      window.removeEventListener('contextmenu', handleContextMenu);
+    };
+  }, [isTouchDragging]);
+
   const years = Array.from(new Set(semesters.map((s) => s.year))).sort((a, b) => a - b);
 
+  const handleTouchStartCard = (
+    e: TouchEvent<HTMLDivElement>,
+    semId: string,
+    code: string,
+  ) => {
+    if (pendingTouchRef.current) {
+      window.clearTimeout(pendingTouchRef.current.timerId);
+      pendingTouchRef.current = null;
+    }
+    if (e.touches.length !== 1) return;
+
+    const touch = e.touches[0];
+    const startX = touch.clientX;
+    const startY = touch.clientY;
+    const width = e.currentTarget.getBoundingClientRect().width;
+
+    const timerId = window.setTimeout(() => {
+      pendingTouchRef.current = null;
+      suppressClickUntilRef.current = Date.now() + 1000;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(15);
+      }
+      const nextDrag: TouchDragState = {
+        fromSemesterId: semId,
+        code,
+        x: startX,
+        y: startY,
+        width,
+      };
+      touchDragRef.current = nextDrag;
+      setDraggedCard({ fromSemesterId: semId, code });
+      setTouchDrag(nextDrag);
+
+      const el = document.elementFromPoint(startX, startY);
+      const initialDrop = resolveDropTargetFromElement(el, startY, semestersRef.current);
+      dropTargetRef.current = initialDrop;
+      setDropTarget(initialDrop);
+    }, LONG_PRESS_DELAY_MS);
+
+    pendingTouchRef.current = {
+      timerId,
+      fromSemesterId: semId,
+      code,
+      startX,
+      startY,
+      width,
+    };
+  };
+
+  const handleTouchMoveCard = (e: TouchEvent<HTMLDivElement>) => {
+    const pending = pendingTouchRef.current;
+    if (!pending || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    if (exceededMoveThreshold(pending.startX, pending.startY, touch.clientX, touch.clientY)) {
+      window.clearTimeout(pending.timerId);
+      pendingTouchRef.current = null;
+    }
+  };
+
+  const handleTouchEndCard = () => {
+    if (pendingTouchRef.current) {
+      window.clearTimeout(pendingTouchRef.current.timerId);
+      pendingTouchRef.current = null;
+    }
+  };
+
+  const handleDragStartCard = (e: DragEvent<HTMLDivElement>, semId: string, code: string) => {
+    setDraggedCard({ fromSemesterId: semId, code });
+    e.dataTransfer.effectAllowed = 'move';
+    try {
+      e.dataTransfer.setData(
+        'application/json',
+        JSON.stringify({ fromSemesterId: semId, code }),
+      );
+      e.dataTransfer.setData('text/plain', code);
+    } catch {
+      // ignore dataTransfer errors in constrained environments
+    }
+  };
+
+  const handleDragEndCard = () => {
+    setDraggedCard(null);
+    setDropTarget(null);
+  };
+
+  const handleDragOverCard = (
+    e: DragEvent<HTMLDivElement>,
+    semId: string,
+    targetCode: string,
+    position: 'before' | 'after',
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'move';
+
+    const insertIndex = computeCardInsertIndex(semesters, semId, targetCode, position);
+    const indicatorKey = `${semId}-${targetCode}`;
+
+    setDropTarget((prev) =>
+      prev &&
+      prev.semesterId === semId &&
+      prev.insertIndex === insertIndex &&
+      prev.indicatorKey === indicatorKey &&
+      prev.indicatorPos === position
+        ? prev
+        : { semesterId: semId, insertIndex, indicatorKey, indicatorPos: position },
+    );
+  };
+
+  const handleDragOverSemester = (e: DragEvent<HTMLDivElement>, semId: string) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDropTarget((prev) =>
+      prev && prev.semesterId === semId && prev.insertIndex === null
+        ? prev
+        : { semesterId: semId, insertIndex: null },
+    );
+  };
+
+  const handleDropOnSemester = (e: DragEvent<HTMLDivElement>, toSemId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    let payload = draggedCard;
+    if (!payload) {
+      try {
+        const raw = e.dataTransfer.getData('application/json');
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<DraggedModuleState>;
+          if (parsed.fromSemesterId && parsed.code) {
+            payload = { fromSemesterId: parsed.fromSemesterId, code: parsed.code };
+          }
+        }
+      } catch {
+        // ignore invalid payload
+      }
+    }
+
+    if (payload) {
+      const insertIndex =
+        dropTarget?.semesterId === toSemId ? (dropTarget.insertIndex ?? undefined) : undefined;
+      onMoveModule(payload.fromSemesterId, toSemId, payload.code, insertIndex);
+    }
+
+    setDraggedCard(null);
+    setDropTarget(null);
+  };
+
   return (
-    <section className="plan-area" aria-label="Semester Plan">
+    <section
+      className="plan-area"
+      aria-label="Semester Plan"
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+          setDropTarget(null);
+        }
+      }}
+    >
       {years.map((year) => {
         const yearSemesters = semesters.filter((s) => s.year === year);
         const yearMcs = yearSemesters.reduce(
@@ -110,18 +400,32 @@ export function PlanGrid({
                   <SemesterCard
                     key={sem.id}
                     sem={sem}
-                    allSemesters={semesters}
                     catalog={catalog}
                     customModules={customModules}
+                    moduleList={moduleList}
                     validation={validation}
                     issuesOnly={issuesOnly}
                     selectedKey={selectedKey}
                     isHidden={Boolean(hiddenSemesters[sem.id])}
                     isMobileViewport={isMobileViewport}
+                    draggedCard={draggedCard}
+                    dropTarget={dropTarget}
                     onToggleSemester={onToggleSemester}
-                    onToggleModule={onToggleModule}
-                    onMoveModule={onMoveModule}
+                    onToggleModule={(key) => {
+                      if (Date.now() < suppressClickUntilRef.current) return;
+                      onToggleModule(key);
+                    }}
                     onRemoveModule={onRemoveModule}
+                    onAddModule={onAddModule}
+                    onOpenCustomModule={onOpenCustomModule}
+                    onDragStartCard={handleDragStartCard}
+                    onDragEndCard={handleDragEndCard}
+                    onDragOverCard={handleDragOverCard}
+                    onDragOverSemester={handleDragOverSemester}
+                    onDropOnSemester={handleDropOnSemester}
+                    onTouchStartCard={handleTouchStartCard}
+                    onTouchMoveCard={handleTouchMoveCard}
+                    onTouchEndCard={handleTouchEndCard}
                   />
                 ))}
               </div>
@@ -129,6 +433,28 @@ export function PlanGrid({
           </div>
         );
       })}
+
+      {touchDrag && (() => {
+        const mod = customModules[touchDrag.code] ?? catalog[touchDrag.code];
+        const mcs = parseModuleCredits(mod);
+        return (
+          <div
+            className="module-card touch-drag-ghost"
+            aria-hidden="true"
+            style={{
+              width: `${Math.max(180, touchDrag.width)}px`,
+              left: `${touchDrag.x}px`,
+              top: `${touchDrag.y}px`,
+            }}
+          >
+            <div className="module-card-top">
+              <span className="module-code">{touchDrag.code}</span>
+              <span className="module-mc">{mcs} MCs</span>
+            </div>
+            <div className="module-title">{mod?.title ?? touchDrag.code}</div>
+          </div>
+        );
+      })()}
     </section>
   );
 }
