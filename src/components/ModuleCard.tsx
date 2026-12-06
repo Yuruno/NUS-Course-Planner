@@ -145,19 +145,22 @@ export function ModuleCard({
         </div>
       )}
 
+      {validation && validation.issues.length > 0 && (
+        <div className="module-issues-highlight" role="alert">
+          {validation.issues.map((iss) => (
+            <div key={iss.id} className={`module-issue-pill ${iss.severity}`}>
+              <span className="module-issue-badge">
+                {iss.severity === 'error' ? 'Error' : 'Warning'}
+              </span>
+              <span>{iss.detail}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {isSelected && (
         <div className="module-details" onClick={(e) => e.stopPropagation()}>
           <dl className="inspector-dl">
-            {validation && validation.issues.length > 0 && (
-              <div>
-                <dt>Flagged Issues</dt>
-                <dd>
-                  {validation.issues.map((iss) => (
-                    <div key={iss.id}>{iss.detail}</div>
-                  ))}
-                </dd>
-              </div>
-            )}
             <div>
               <dt>Prerequisites</dt>
               <dd>{prereqText}</dd>
