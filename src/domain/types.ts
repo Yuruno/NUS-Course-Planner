@@ -65,11 +65,19 @@ export interface RequirementBucket {
   minLevel?: number;
 }
 
+export interface ProgrammeRevision {
+  effectiveFrom: string;
+  totalTargetMcs?: number;
+  buckets: RequirementBucket[];
+}
+
 export interface CourseProgramme {
   id: string;
   name: string;
   totalTargetMcs: number;
+  effectiveFrom?: string;
   buckets: RequirementBucket[];
+  revisions?: ProgrammeRevision[];
 }
 
 export interface PlanSettings {

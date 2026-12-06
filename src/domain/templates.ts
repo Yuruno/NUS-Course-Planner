@@ -1,3 +1,4 @@
+import { compareAcadYears, getCurrentAcadYear, parseAcadYearStart } from './acadYear';
 import type {
   CourseProgramme,
   PlanSettings,
@@ -17,6 +18,7 @@ export const COURSE_PROGRAMMES: CourseProgramme[] = [
     id: 'cs-honours',
     name: 'BComp Computer Science (Honours)',
     totalTargetMcs: 160,
+    effectiveFrom: '2024/2025',
     buckets: [
       {
         id: 'common',
@@ -57,6 +59,97 @@ export const COURSE_PROGRAMMES: CourseProgramme[] = [
         name: 'Unrestricted Electives',
         targetMcs: 40,
         patterns: ['*'],
+      },
+    ],
+    revisions: [
+      {
+        effectiveFrom: '2021/2022',
+        buckets: [
+          {
+            id: 'common',
+            name: 'University Level & Computing Ethics',
+            targetMcs: 36,
+            patterns: ['GEA1000', 'GEC%', 'GEN%', 'GES%', 'GEX%', 'ES2660', 'IS1103', 'IS1108', 'CS2101'],
+          },
+          {
+            id: 'cs-foundation',
+            name: 'CS Foundation',
+            targetMcs: 32,
+            patterns: [
+              'CS1101S',
+              'CS1231S',
+              'CS2030S',
+              'CS2040S',
+              'CS2100',
+              'CS2103T',
+              'CS2106',
+              'CS3230',
+            ],
+          },
+          {
+            id: 'math-sci',
+            name: 'Math & Sciences',
+            targetMcs: 16,
+            patterns: ['MA1521', 'MA2001', 'ST2334', 'MA1301', 'PC%', 'LSM%', 'CM%'],
+          },
+          {
+            id: 'cs-breadth-depth',
+            name: 'CS Breadth & Depth',
+            targetMcs: 36,
+            patterns: ['CS2109S', 'CS3%', 'CS4%', 'CP3%', 'CP4%'],
+          },
+          {
+            id: 'ue',
+            name: 'Unrestricted Electives',
+            targetMcs: 40,
+            patterns: ['*'],
+          },
+        ],
+      },
+      {
+        effectiveFrom: '2024/2025',
+        buckets: [
+          {
+            id: 'common',
+            name: 'Common Curriculum',
+            targetMcs: 40,
+            patterns: ['GEA1000', 'GEC%', 'GEN%', 'GES%', 'GEX%', 'ES2660', 'IS1108', 'CS2101'],
+          },
+          {
+            id: 'cs-foundation',
+            name: 'CS Foundation',
+            targetMcs: 36,
+            patterns: [
+              'CS1101S',
+              'CS1231S',
+              'CS2030S',
+              'CS2040S',
+              'CS2100',
+              'CS2103T',
+              'CS2106',
+              'CS2109S',
+              'CS3230',
+            ],
+          },
+          {
+            id: 'math-sci',
+            name: 'Math & Sciences',
+            targetMcs: 12,
+            patterns: ['MA1521', 'MA1522', 'ST2334', 'MA1301'],
+          },
+          {
+            id: 'cs-breadth-depth',
+            name: 'CS Breadth & Depth',
+            targetMcs: 32,
+            patterns: ['CS3%', 'CS4%', 'CP3%', 'CP4%'],
+          },
+          {
+            id: 'ue',
+            name: 'Unrestricted Electives',
+            targetMcs: 40,
+            patterns: ['*'],
+          },
+        ],
       },
     ],
   },
@@ -202,7 +295,7 @@ export function createDefaultSemesters(yearsCount = 4): SemesterSlot[] {
   return slots;
 }
 
-export function createStarterPlan(acadYear = '2025/2026'): StudyPlan {
+export function createStarterPlan(acadYear = getCurrentAcadYear()): StudyPlan {
   const semesters = createDefaultSemesters(4);
   semesters[0].moduleCodes = ['CS1101S', 'CS1231S', 'MA1521', 'GEA1000'];
   semesters[1].moduleCodes = ['CS2030S', 'CS2040S', 'MA1522', 'ES2660'];
@@ -222,4 +315,27 @@ export function createStarterPlan(acadYear = '2025/2026'): StudyPlan {
 
 export function getProgrammeById(id: string): CourseProgramme {
   return COURSE_PROGRAMMES.find((p) => p.id === id) ?? COURSE_PROGRAMMES[0];
+}
+
+export function getProgrammeForCohort(id: string, cohortYear?: string): CourseProgramme {
+  const programme = getProgrammeById(id);
+  const revisions = programme.revisions;
+  if (!revisions || revisions.length === 0) {
+    return programme;
+  }
+
+  const sorted = [...revisions].sort((a, b) => compareAcadYears(a.effectiveFrom, b.effectiveFrom));
+  let chosen = sorted[sorted.length - 1];
+
+  if (cohortYear && parseAcadYearStart(cohortYear) !== null) {
+    const matching = sorted.filter((rev) => compareAcadYears(rev.effectiveFrom, cohortYear) <= 0);
+    chosen = matching.length > 0 ? matching[matching.length - 1] : sorted[0];
+  }
+
+  return {
+    ...programme,
+    effectiveFrom: chosen.effectiveFrom,
+    totalTargetMcs: chosen.totalTargetMcs ?? programme.totalTargetMcs,
+    buckets: chosen.buckets,
+  };
 }
