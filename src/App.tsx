@@ -6,8 +6,9 @@ import { PlannerHeader } from './components/PlannerHeader';
 import { PlannerSidebar } from './components/PlannerSidebar';
 import { PlannerToolbar } from './components/PlannerToolbar';
 import { RequirementsModal } from './components/RequirementsModal';
+import { getCatalogKey, resolveSemesterAcadYear, toApiAcadYear } from './domain/acadYear';
 import { FALLBACK_MODULES } from './domain/fallbackModules';
-import { createStarterPlan, getProgrammeById } from './domain/templates';
+import { createStarterPlan, getProgrammeForCohort } from './domain/templates';
 import type { ModuleInfo, ModuleListItem, StudyPlan } from './domain/types';
 import { validatePlan } from './domain/validator';
 import { getSingaporeDateKey } from './services/dailyCache';
@@ -24,7 +25,6 @@ import {
 } from './storage/planStorage';
 import { THEME_STORAGE_KEY, resolveInitialTheme, toggleTheme, type Theme } from './theme';
 
-const toApiYear = (ay: string) => ay.replace('/', '-');
 const FALLBACK_LIST: ModuleListItem[] = Object.values(FALLBACK_MODULES).map((m) => ({
   moduleCode: m.moduleCode,
   title: m.title,
@@ -75,7 +75,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    fetchModuleList(toApiYear(plan.acadYear), { staticBaseUrl: import.meta.env.BASE_URL })
+    fetchModuleList(toApiAcadYear(plan.acadYear), { staticBaseUrl: import.meta.env.BASE_URL })
       .then((res) => {
         if (!active) return;
         setModuleList(res.data);
@@ -93,16 +93,34 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    const apiYear = toApiYear(plan.acadYear);
-    const needed = new Set<string>(plan.exemptions);
-    for (const sem of plan.semesters) {
-      for (const code of sem.moduleCodes) needed.add(code);
-    }
-    for (const code of needed) {
+    const needed = new Map<string, { apiYear: string; code: string }>();
+    const cohortApiYear = toApiAcadYear(
+      resolveSemesterAcadYear(plan.cohortYear, 1, plan.acadYear),
+    );
+    for (const code of plan.exemptions) {
       if (plan.customModules[code]) continue;
+      needed.set(`${cohortApiYear}:${code}`, { apiYear: cohortApiYear, code });
+    }
+    for (const sem of plan.semesters) {
+      const semApiYear = toApiAcadYear(
+        resolveSemesterAcadYear(plan.cohortYear, sem.year, plan.acadYear),
+      );
+      for (const code of sem.moduleCodes) {
+        if (plan.customModules[code]) continue;
+        needed.set(`${semApiYear}:${code}`, { apiYear: semApiYear, code });
+      }
+    }
+    const latestApiYear = toApiAcadYear(plan.acadYear);
+    for (const { apiYear, code } of needed.values()) {
       fetchModuleInfo(apiYear, code, { staticBaseUrl: import.meta.env.BASE_URL })
         .then((res) => {
-          if (active) setCatalog((prev) => ({ ...prev, [res.data.moduleCode]: res.data }));
+          if (!active) return;
+          const key = getCatalogKey(apiYear, res.data.moduleCode);
+          setCatalog((prev) => ({
+            ...prev,
+            [key]: res.data,
+            ...(apiYear === latestApiYear ? { [res.data.moduleCode]: res.data } : {}),
+          }));
         })
         .catch(() => {
           // keep fallback metadata if unavailable
@@ -111,10 +129,13 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [plan.acadYear, plan.semesters, plan.exemptions, plan.customModules]);
+  }, [plan.cohortYear, plan.acadYear, plan.semesters, plan.exemptions, plan.customModules]);
 
   const validation = useMemo(() => validatePlan(plan, catalog), [plan, catalog]);
-  const programme = useMemo(() => getProgrammeById(plan.programmeId), [plan.programmeId]);
+  const programme = useMemo(
+    () => getProgrammeForCohort(plan.programmeId, plan.cohortYear),
+    [plan.programmeId, plan.cohortYear],
+  );
   const activeBuckets = plan.customBuckets ?? programme.buckets;
 
   const searchResults = useMemo(() => {
@@ -130,7 +151,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `nus-plan-${toApiYear(plan.acadYear)}.json`;
+    a.download = `nus-plan-${toApiAcadYear(plan.cohortYear)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -148,6 +169,7 @@ export default function App() {
     <div className="app-shell">
       <PlannerHeader
         programmeId={plan.programmeId}
+        cohortYear={plan.cohortYear}
         acadYear={plan.acadYear}
         cacheLabel={cacheLabel}
         totalMcs={validation.totalMcs}
@@ -156,6 +178,7 @@ export default function App() {
         onChangeProgramme={(id) =>
           setPlan((p) => ({ ...p, programmeId: id, customBuckets: undefined }))
         }
+        onChangeCohortYear={(cy) => setPlan((p) => ({ ...p, cohortYear: cy }))}
         onChangeAcadYear={(ay) => setPlan((p) => ({ ...p, acadYear: ay }))}
         onToggleTheme={() => setTheme((t) => toggleTheme(t))}
         onImportFile={handleImportFile}
@@ -195,6 +218,8 @@ export default function App() {
       <main className="workspace">
         <PlanGrid
           semesters={plan.semesters}
+          cohortYear={plan.cohortYear}
+          acadYear={plan.acadYear}
           catalog={catalog}
           customModules={plan.customModules}
           moduleList={moduleList}

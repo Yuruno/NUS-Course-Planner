@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type TouchEvent } from 'react';
+import { getCatalogKey } from '../domain/acadYear';
 import type { ModuleInfo, ModuleListItem, PlanValidationResult, SemesterSlot } from '../domain/types';
 import type { DraggedModuleState, DropTargetState } from './dragDropUtils';
 import { ModuleCard } from './ModuleCard';
@@ -7,6 +8,7 @@ export type { DraggedModuleState, DropTargetState };
 
 interface SemesterCardProps {
   sem: SemesterSlot;
+  semAcadYear: string;
   catalog: Record<string, ModuleInfo>;
   customModules: Record<string, ModuleInfo>;
   moduleList: ModuleListItem[];
@@ -39,6 +41,7 @@ interface SemesterCardProps {
 
 export function SemesterCard({
   sem,
+  semAcadYear,
   catalog,
   customModules,
   moduleList,
@@ -170,7 +173,11 @@ export function SemesterCard({
                     key={cardKey}
                     code={code}
                     semester={sem}
-                    mod={customModules[code] ?? catalog[code]}
+                    mod={
+                      customModules[code] ??
+                      catalog[getCatalogKey(semAcadYear, code)] ??
+                      catalog[code]
+                    }
                     validation={validation.moduleResults[cardKey]}
                     isSelected={selectedKey === cardKey}
                     isDragging={isDragging}

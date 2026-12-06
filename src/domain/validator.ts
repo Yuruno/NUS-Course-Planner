@@ -1,3 +1,4 @@
+import { getCatalogKey, resolveSemesterAcadYear } from './acadYear';
 import { FALLBACK_MODULES } from './fallbackModules';
 import { findPreclusionConflicts } from './preclusion';
 import { evaluateRequirements, type ModuleCreditEntry } from './requirements';
@@ -7,7 +8,7 @@ import {
   findExamClashesInSemester,
   parseModuleCredits,
 } from './scheduleChecks';
-import { getProgrammeById } from './templates';
+import { getProgrammeForCohort } from './templates';
 import type {
   ModuleInfo,
   ModuleValidation,
@@ -23,13 +24,23 @@ import {
   validateSingleModule,
 } from './validateModule';
 
-function resolveModule(
+export function resolveModuleForAcadYear(
   code: string,
   plan: StudyPlan,
   catalog: Record<string, ModuleInfo>,
+  acadYear?: string,
 ): ModuleInfo | undefined {
   const upper = code.trim().toUpperCase();
-  return plan.customModules[upper] ?? catalog[upper] ?? FALLBACK_MODULES[upper];
+  if (plan.customModules[upper]) return plan.customModules[upper];
+  if (acadYear) {
+    const bySemAy = catalog[getCatalogKey(acadYear, upper)];
+    if (bySemAy) return bySemAy;
+  }
+  return (
+    catalog[getCatalogKey(plan.acadYear, upper)] ??
+    catalog[upper] ??
+    FALLBACK_MODULES[upper]
+  );
 }
 
 function sortSemestersChronologically(semesters: SemesterSlot[]): SemesterSlot[] {
@@ -46,13 +57,18 @@ export function validatePlan(
   );
 
   const codeOccurrences = new Map<string, string[]>();
+  const codeFirstAcadYear = new Map<string, string>();
   for (const sem of orderedSemesters) {
+    const semAcadYear = resolveSemesterAcadYear(plan.cohortYear, sem.year, plan.acadYear);
     for (const rawCode of sem.moduleCodes) {
       const code = rawCode.trim().toUpperCase();
       if (!code) continue;
       const list = codeOccurrences.get(code) ?? [];
       list.push(sem.id);
       codeOccurrences.set(code, list);
+      if (!codeFirstAcadYear.has(code)) {
+        codeFirstAcadYear.set(code, semAcadYear);
+      }
     }
   }
 
@@ -61,7 +77,8 @@ export function validatePlan(
 
   const symmetricPreclusions = buildSymmetricPreclusions(
     allCodesSet,
-    (code) => resolveModule(code, plan, catalog),
+    (code) =>
+      resolveModuleForAcadYear(code, plan, catalog, codeFirstAcadYear.get(code) ?? plan.cohortYear),
     findPreclusionConflicts,
   );
 
@@ -74,13 +91,14 @@ export function validatePlan(
   let plannedModuleCount = 0;
 
   for (const code of exemptionsSet) {
-    const mod = resolveModule(code, plan, catalog);
+    const mod = resolveModuleForAcadYear(code, plan, catalog, plan.cohortYear);
     const mcs = parseModuleCredits(mod);
     totalMcs += mcs;
     requirementEntries.push({ moduleCode: code, mcs });
   }
 
   for (const sem of orderedSemesters) {
+    const semAcadYear = resolveSemesterAcadYear(plan.cohortYear, sem.year, plan.acadYear);
     const semIssues: ValidationIssue[] = [];
     const semModules: ModuleInfo[] = [];
     let semMcs = 0;
@@ -97,7 +115,7 @@ export function validatePlan(
       if (!code) continue;
       plannedModuleCount += 1;
 
-      const mod = resolveModule(code, plan, catalog);
+      const mod = resolveModuleForAcadYear(code, plan, catalog, semAcadYear);
       const mcs = parseModuleCredits(mod);
       semMcs += mcs;
       totalMcs += mcs;
@@ -167,7 +185,7 @@ export function validatePlan(
     }
   }
 
-  const programme = getProgrammeById(plan.programmeId);
+  const programme = getProgrammeForCohort(plan.programmeId, plan.cohortYear);
   const buckets = plan.customBuckets ?? programme.buckets;
   const requirementProgress = evaluateRequirements(buckets, requirementEntries);
 

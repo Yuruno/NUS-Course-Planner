@@ -72,8 +72,27 @@ describe('plan storage and JSON import/export', () => {
     expect(store.has(PLAN_STORAGE_KEY)).toBe(true);
 
     const loaded = loadPlanFromStorage(storage);
+    expect(loaded.version).toBe(2);
     expect(loaded.semesters.find((s) => s.id === 'Y3S1')?.moduleCodes).toContain('CS3244');
 
     expect(() => parseStudyPlanJson('{"bad":true}')).toThrow();
+  });
+
+  it('migrates v1 study plan JSON to v2 by defaulting cohortYear from acadYear', () => {
+    const legacyV1 = JSON.stringify({
+      version: 1,
+      acadYear: '2024/2025',
+      programmeId: 'cs-honours',
+      exemptions: ['MA1301'],
+      semesters: [
+        { id: 'Y1S1', year: 1, semester: 1, label: 'Year 1 · Semester 1', moduleCodes: ['CS1101S'] },
+      ],
+      customModules: {},
+    });
+
+    const migrated = parseStudyPlanJson(legacyV1);
+    expect(migrated.version).toBe(2);
+    expect(migrated.acadYear).toBe('2024/2025');
+    expect(migrated.cohortYear).toBe('2024/2025');
   });
 });

@@ -1,3 +1,4 @@
+import { getCurrentAcadYear, normalizeAcadYear } from '../domain/acadYear';
 import {
   DEFAULT_PLAN_SETTINGS,
   createDefaultSemesters,
@@ -169,9 +170,19 @@ export function parseStudyPlanJson(jsonText: string): StudyPlan {
       : [],
   }));
 
+  const acadYear =
+    typeof raw.acadYear === 'string' && raw.acadYear.trim()
+      ? normalizeAcadYear(raw.acadYear)
+      : getCurrentAcadYear();
+  const cohortYear =
+    typeof raw.cohortYear === 'string' && raw.cohortYear.trim()
+      ? normalizeAcadYear(raw.cohortYear)
+      : acadYear;
+
   return {
-    version: 1,
-    acadYear: typeof raw.acadYear === 'string' ? raw.acadYear : '2025/2026',
+    version: 2,
+    cohortYear,
+    acadYear,
     programmeId: typeof raw.programmeId === 'string' ? raw.programmeId : 'cs-honours',
     customBuckets: Array.isArray(raw.customBuckets) ? raw.customBuckets : undefined,
     exemptions: Array.isArray(raw.exemptions)

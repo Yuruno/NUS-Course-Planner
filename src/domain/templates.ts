@@ -295,7 +295,10 @@ export function createDefaultSemesters(yearsCount = 4): SemesterSlot[] {
   return slots;
 }
 
-export function createStarterPlan(acadYear = getCurrentAcadYear()): StudyPlan {
+export function createStarterPlan(
+  acadYear = getCurrentAcadYear(),
+  cohortYear = acadYear,
+): StudyPlan {
   const semesters = createDefaultSemesters(4);
   semesters[0].moduleCodes = ['CS1101S', 'CS1231S', 'MA1521', 'GEA1000'];
   semesters[1].moduleCodes = ['CS2030S', 'CS2040S', 'MA1522', 'ES2660'];
@@ -303,7 +306,8 @@ export function createStarterPlan(acadYear = getCurrentAcadYear()): StudyPlan {
   semesters[3].moduleCodes = ['CS2106', 'CS2109S', 'CS3230'];
 
   return {
-    version: 1,
+    version: 2,
+    cohortYear,
     acadYear,
     programmeId: 'cs-honours',
     exemptions: ['MA1301'],

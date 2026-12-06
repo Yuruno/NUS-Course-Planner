@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { getCatalogKey } from './acadYear';
 import { createStarterPlan } from './templates';
+import type { ModuleInfo } from './types';
 import { validatePlan } from './validator';
 
 describe('validatePlan', () => {
@@ -44,5 +46,32 @@ describe('validatePlan', () => {
     const result = validatePlan(plan);
     expect(result.moduleResults['Y1S2-CS1101S'].status).toBe('warn');
     expect(result.moduleResults['Y1S2-CS1101S'].statusLabel).toBe('Offering?');
+  });
+
+  it('resolves module metadata per semester academic year and uses cohort template revision', () => {
+    const plan = createStarterPlan('2025/2026', '2023/2024');
+    // Place CS9999 in Y1S1 (AY 2023/2024) where it was offered in Sem 1,
+    // even though in AY 2025/2026 it is only offered in Sem 2.
+    plan.semesters[0].moduleCodes.push('CS9999');
+
+    const catalog: Record<string, ModuleInfo> = {
+      [getCatalogKey('2023/2024', 'CS9999')]: {
+        moduleCode: 'CS9999',
+        title: 'Legacy Course',
+        moduleCredit: '4',
+        semesterData: [{ semester: 1 }],
+      },
+      [getCatalogKey('2025/2026', 'CS9999')]: {
+        moduleCode: 'CS9999',
+        title: 'Updated Course',
+        moduleCredit: '4',
+        semesterData: [{ semester: 2 }],
+      },
+    };
+
+    const result = validatePlan(plan, catalog);
+    expect(result.moduleResults['Y1S1-CS9999'].status).toBe('ok');
+    // Cohort 2023/2024 resolves to the 2021/2022 CS template revision (32 MC foundation)
+    expect(result.requirementProgress.find((b) => b.bucketId === 'cs-foundation')?.targetMcs).toBe(32);
   });
 });

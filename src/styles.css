@@ -316,6 +316,16 @@ select {
   margin: 0;
   font-size: 14px;
   font-weight: 700;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.year-ay {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
 }
 
 .year-header-right {

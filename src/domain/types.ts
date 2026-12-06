@@ -87,7 +87,8 @@ export interface PlanSettings {
 }
 
 export interface StudyPlan {
-  version: 1;
+  version: 2;
+  cohortYear: string;
   acadYear: string;
   programmeId: string;
   customBuckets?: RequirementBucket[];

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type TouchEvent } from 'react';
+import { getCatalogKey, resolveSemesterAcadYear } from '../domain/acadYear';
 import { parseModuleCredits } from '../domain/scheduleChecks';
 import type { ModuleInfo, ModuleListItem, PlanValidationResult, SemesterSlot } from '../domain/types';
 import {
@@ -30,6 +31,8 @@ interface PendingTouchPress {
 
 interface PlanGridProps {
   semesters: SemesterSlot[];
+  cohortYear: string;
+  acadYear: string;
   catalog: Record<string, ModuleInfo>;
   customModules: Record<string, ModuleInfo>;
   moduleList: ModuleListItem[];
@@ -53,6 +56,8 @@ const isMobileViewport = () =>
 
 export function PlanGrid({
   semesters,
+  cohortYear,
+  acadYear,
   catalog,
   customModules,
   moduleList,
@@ -340,6 +345,7 @@ export function PlanGrid({
         const isYearHidden = Boolean(hiddenYears[year]);
         const hasSt1 = yearSemesters.some((s) => s.semester === 3);
         const hasSt2 = yearSemesters.some((s) => s.semester === 4);
+        const yearAcadYear = resolveSemesterAcadYear(cohortYear, year, acadYear);
 
         return (
           <div key={year} className={`year-block ${isYearHidden ? 'collapsed' : ''}`}>
@@ -349,7 +355,9 @@ export function PlanGrid({
                 if (!isMobileViewport()) onToggleYear(year);
               }}
             >
-              <h2>Year {year}</h2>
+              <h2>
+                Year {year} <span className="year-ay">AY {yearAcadYear}</span>
+              </h2>
               <div className="year-header-right">
                 {!isYearHidden && (!hasSt1 || !hasSt2) && (
                   <button
@@ -400,6 +408,7 @@ export function PlanGrid({
                   <SemesterCard
                     key={sem.id}
                     sem={sem}
+                    semAcadYear={yearAcadYear}
                     catalog={catalog}
                     customModules={customModules}
                     moduleList={moduleList}
@@ -435,7 +444,14 @@ export function PlanGrid({
       })}
 
       {touchDrag && (() => {
-        const mod = customModules[touchDrag.code] ?? catalog[touchDrag.code];
+        const dragSem = semesters.find((s) => s.id === touchDrag.fromSemesterId);
+        const dragAy = dragSem
+          ? resolveSemesterAcadYear(cohortYear, dragSem.year, acadYear)
+          : acadYear;
+        const mod =
+          customModules[touchDrag.code] ??
+          catalog[getCatalogKey(dragAy, touchDrag.code)] ??
+          catalog[touchDrag.code];
         const mcs = parseModuleCredits(mod);
         return (
           <div
