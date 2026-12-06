@@ -47,6 +47,7 @@ interface PlanGridProps {
   onToggleSemester: (semId: string) => void;
   onToggleCompleted: (semId: string) => void;
   onResetSemester: (semId: string) => void;
+  onRemoveSpecialTerm: (semId: string) => void;
   onResetYear: (year: number) => void;
   onToggleModule: (key: string) => void;
   onMoveModule: (fromSemId: string, toSemId: string, code: string, targetIndex?: number) => void;
@@ -77,6 +78,7 @@ export function PlanGrid({
   onToggleSemester,
   onToggleCompleted,
   onResetSemester,
+  onRemoveSpecialTerm,
   onResetYear,
   onToggleModule,
   onMoveModule,
@@ -447,6 +449,7 @@ export function PlanGrid({
                     onToggleSemester={onToggleSemester}
                     onToggleCompleted={onToggleCompleted}
                     onResetSemester={onResetSemester}
+                    onRemoveSpecialTerm={onRemoveSpecialTerm}
                     onToggleModule={(key) => {
                       if (Date.now() < suppressClickUntilRef.current) return;
                       onToggleModule(key);

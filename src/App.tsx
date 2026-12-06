@@ -26,6 +26,7 @@ import {
   moveModuleBetweenSemesters,
   parseStudyPlanJson,
   removeModuleFromSemester,
+  removeSpecialTerm,
   resetSemester,
   resetYear,
   savePlanToStorage,
@@ -231,6 +232,10 @@ export default function App() {
           onToggleCompleted={(semId) => setPlan((p) => toggleSemesterCompleted(p, semId))}
           onResetSemester={(semId) => {
             setPlan((p) => resetSemester(p, semId));
+            setSelectedKey((prev) => (prev?.startsWith(`${semId}-`) ? null : prev));
+          }}
+          onRemoveSpecialTerm={(semId) => {
+            setPlan((p) => removeSpecialTerm(p, semId));
             setSelectedKey((prev) => (prev?.startsWith(`${semId}-`) ? null : prev));
           }}
           onResetYear={(year) => {

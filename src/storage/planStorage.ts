@@ -181,6 +181,15 @@ export function resetYear(plan: StudyPlan, year: number): StudyPlan {
   };
 }
 
+export function removeSpecialTerm(plan: StudyPlan, semesterId: string): StudyPlan {
+  return {
+    ...plan,
+    semesters: plan.semesters.filter(
+      (sem) => !(sem.id === semesterId && sem.semester >= 3),
+    ),
+  };
+}
+
 export function parseStudyPlanJson(jsonText: string): StudyPlan {
   const raw = JSON.parse(jsonText) as Partial<StudyPlan>;
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.semesters)) {

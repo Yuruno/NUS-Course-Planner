@@ -4,6 +4,7 @@ import type { ModuleInfo, ModuleListItem, PlanValidationResult, SemesterSlot } f
 import type { DraggedModuleState, DropTargetState } from './dragDropUtils';
 import { ModuleCard } from './ModuleCard';
 import { ResetIcon } from './ResetIcon';
+import { TrashIcon } from './TrashIcon';
 
 export type { DraggedModuleState, DropTargetState };
 
@@ -23,6 +24,7 @@ interface SemesterCardProps {
   onToggleSemester: (semId: string) => void;
   onToggleCompleted: (semId: string) => void;
   onResetSemester: (semId: string) => void;
+  onRemoveSpecialTerm: (semId: string) => void;
   onToggleModule: (key: string) => void;
   onRemoveModule: (semId: string, code: string) => void;
   onAddModule: (semId: string, code: string) => void;
@@ -58,6 +60,7 @@ export function SemesterCard({
   onToggleSemester,
   onToggleCompleted,
   onResetSemester,
+  onRemoveSpecialTerm,
   onToggleModule,
   onRemoveModule,
   onAddModule,
@@ -154,6 +157,20 @@ export function SemesterCard({
               }}
             >
               <ResetIcon />
+            </button>
+          )}
+          {!isHidden && sem.semester >= 3 && (
+            <button
+              type="button"
+              className="icon-danger-btn"
+              aria-label={`Delete ${sem.label}`}
+              title={`Delete ${sem.label}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemoveSpecialTerm(sem.id);
+              }}
+            >
+              <TrashIcon />
             </button>
           )}
           <button

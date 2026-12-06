@@ -9,6 +9,7 @@ import {
   moveModuleBetweenSemesters,
   parseStudyPlanJson,
   removeModuleFromSemester,
+  removeSpecialTerm,
   resetSemester,
   resetYear,
   savePlanToStorage,
@@ -68,6 +69,12 @@ describe('plan mutations', () => {
     expect(plan.semesters.filter((s) => s.year === 2)).toHaveLength(2);
     expect(plan.semesters.find((s) => s.id === 'Y2S1')?.moduleCodes).toEqual([]);
     expect(plan.semesters.find((s) => s.id === 'Y2S2')?.moduleCodes).toEqual([]);
+
+    // Special terms can be deleted, while regular semesters are protected
+    plan = removeSpecialTerm(plan, 'Y1ST1');
+    expect(plan.semesters.some((s) => s.id === 'Y1ST1')).toBe(false);
+    plan = removeSpecialTerm(plan, 'Y1S1');
+    expect(plan.semesters.some((s) => s.id === 'Y1S1')).toBe(true);
   });
 });
 
